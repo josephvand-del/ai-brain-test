@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Brain Tests — Full Scan vs Routed Scan</title>
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header>
+  <h1>AI Brain Tests</h1>
+  <p class="sub">One brain, two ways to use it. Ask a question and watch a normal AI scan
+  <strong>every</strong> node — then watch a routed AI scan only the one part of the
+  brain the question belongs to. Same question, same brain, different work.</p>
+  <p class="engine-line">Engine: <span id="engineBadge" class="badge">keyword fallback — loading…</span>
+  <span id="status" class="status"></span></p>
+</header>
+
+<main>
+  <section class="ask-box">
+    <div class="ask-row">
+      <input id="question" type="text" placeholder="Ask the brain something… e.g. Which planet is known as the Red Planet?" autocomplete="off">
+      <button id="askBtn">Ask</button>
+    </div>
+    <div id="examples" class="examples"></div>
+  </section>
+
+  <section class="panels">
+    <div class="panel" id="panelFull">
+      <h2>Full brain <span class="tag">scans everything</span></h2>
+      <p class="panel-note">Every node in the brain lights up, one after another, until the best answer is found.</p>
+      <div class="canvas-wrap" id="wrapFull"><p class="canvas-fallback">3D view loading…</p></div>
+      <div class="result" id="resultFull"><p class="placeholder">Ask a question to see the full-brain answer here.</p></div>
+    </div>
+
+    <div class="panel" id="panelRouted">
+      <h2>Routed brain <span class="tag">scans one slice</span></h2>
+      <p class="panel-note">A router reads the question first, picks the one topic it belongs to, and only that cluster is scanned.</p>
+      <div class="canvas-wrap" id="wrapRouted"><p class="canvas-fallback">3D view loading…</p></div>
+      <div class="router" id="routerInfo"><p class="placeholder">The router's pick will appear here.</p></div>
+      <div class="result" id="resultRouted"><p class="placeholder">Ask a question to see the routed-brain answer here.</p></div>
+    </div>
+  </section>
+
+  <div id="agreement" class="agreement"></div>
+
+  <section class="legend-box">
+    <h3>Brain map — one node per Wikipedia article</h3>
+    <div id="legend" class="legend"></div>
+    <p class="fine">Drag a brain to spin it. Scroll to zoom. Each coloured ball is one article;
+    balls of the same colour are one topic. The bright white ball at the end of a scan is the article the brain picked as its answer.</p>
+  </section>
+
+  <section class="how">
+    <h3>How it works</h3>
+    <ul>
+      <li><strong>The brain</strong> is a small slice of real Simple Wikipedia: <span id="factCount">…</span> articles in 8 topics, baked into <code>data.json</code>. Every article is one node in the 3D graph.</li>
+      <li><strong>The simple AI</strong> is a tiny neural model (all-MiniLM-L6-v2, 23M parameters) running in your browser. It turns your question into a list of numbers, compares them with every article, and picks the closest match. A router does the same comparison against each topic to decide which cluster a question belongs to.</li>
+      <li><strong>If the neural model can't load</strong> (offline, or your browser blocks it), the page falls back to keyword matching and says so in the badge up top — the demo still works.</li>
+      <li><strong>The tradeoff is the point.</strong> The routed brain is much faster and scans far fewer nodes, but if the router picks the wrong topic, it can miss the best answer entirely. Try a question that sits between two topics and watch the two brains disagree.</li>
+      <li>Times shown are real measured compute time (matching the question against the articles), not the animation time.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Article text: <a href="https://simple.wikipedia.org/">Simple Wikipedia</a> (CC BY-SA). Code: this repository. No server, no API key, no tracking — everything runs in your browser.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
