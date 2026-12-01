@@ -19,9 +19,14 @@
   <h1>AI Brain Tests</h1>
   <p class="sub">One brain, two ways to use it. Ask a question and watch a normal AI scan
   <strong>every</strong> node — then watch a routed AI scan only the one part of the
-  brain the question belongs to. Same question, same brain, different work.</p>
+  brain the question belongs to. Same question, same brain, different work.
+  New in v2: each brain now <strong>thinks</strong> — it reads its top few facts
+  and writes a new answer from them, instead of just quoting the closest fact.</p>
   <p class="engine-line">Engine: <span id="engineBadge" class="badge">keyword fallback — loading…</span>
+  <span id="genBadge" class="badge">thinking model — loading…</span>
   <span id="status" class="status"></span></p>
+  <p class="engine-detail" id="engineDetail"></p>
+  <p class="engine-detail" id="genDetail"></p>
 </header>
 
 <main>
@@ -31,19 +36,23 @@
       <button id="askBtn">Ask</button>
     </div>
     <div id="examples" class="examples"></div>
+    <div class="k-control" id="kControl">Facts each brain reads:
+      <button type="button" data-k="3">3</button><button type="button" data-k="5" class="active">5</button><button type="button" data-k="8">8</button>
+      <span class="k-note">The routed brain reads only from its picked cluster.</span>
+    </div>
   </section>
 
   <section class="panels">
     <div class="panel" id="panelFull">
       <h2>Full brain <span class="tag">scans everything</span></h2>
-      <p class="panel-note">Every node in the brain lights up, one after another, until the best answer is found.</p>
+      <p class="panel-note">Every node in the brain lights up, one after another. It reads its top facts (blue balls stay lit) and writes a new answer from them.</p>
       <div class="canvas-wrap" id="wrapFull"><p class="canvas-fallback">3D view loading…</p></div>
       <div class="result" id="resultFull"><p class="placeholder">Ask a question to see the full-brain answer here.</p></div>
     </div>
 
     <div class="panel" id="panelRouted">
       <h2>Routed brain <span class="tag">scans one slice</span></h2>
-      <p class="panel-note">A router reads the question first, picks the one topic it belongs to, and only that cluster is scanned.</p>
+      <p class="panel-note">A router reads the question first, picks the one topic it belongs to, and only that cluster is scanned — then it writes an answer from just those facts.</p>
       <div class="canvas-wrap" id="wrapRouted"><p class="canvas-fallback">3D view loading…</p></div>
       <div class="router" id="routerInfo"><p class="placeholder">The router's pick will appear here.</p></div>
       <div class="result" id="resultRouted"><p class="placeholder">Ask a question to see the routed-brain answer here.</p></div>
@@ -56,17 +65,18 @@
     <h3>Brain map — one node per Wikipedia article</h3>
     <div id="legend" class="legend"></div>
     <p class="fine">Drag a brain to spin it. Scroll to zoom. Each coloured ball is one article;
-    balls of the same colour are one topic. The bright white ball at the end of a scan is the article the brain picked as its answer.</p>
+    balls of the same colour are one topic. The bright white ball at the end of a scan is the article the brain picked as its best match; the blue balls are the other facts it read for this question.</p>
   </section>
 
   <section class="how">
     <h3>How it works</h3>
     <ul>
       <li><strong>The brain</strong> is a small slice of real Simple Wikipedia: <span id="factCount">…</span> articles in 8 topics, baked into <code>data.json</code>. Every article is one node in the 3D graph.</li>
-      <li><strong>The simple AI</strong> is a tiny neural model (all-MiniLM-L6-v2, 23M parameters) running in your browser. It turns your question into a list of numbers, compares them with every article, and picks the closest match. A router does the same comparison against each topic to decide which cluster a question belongs to.</li>
-      <li><strong>If the neural model can't load</strong> (offline, or your browser blocks it), the page falls back to keyword matching and says so in the badge up top — the demo still works.</li>
-      <li><strong>The tradeoff is the point.</strong> The routed brain is much faster and scans far fewer nodes, but if the router picks the wrong topic, it can miss the best answer entirely. Try a question that sits between two topics and watch the two brains disagree.</li>
-      <li>Times shown are real measured compute time (matching the question against the articles), not the animation time.</li>
+      <li><strong>The router</strong> is a tiny neural model (all-MiniLM-L6-v2, 23M parameters) running in your browser. It turns your question into a list of numbers, compares them with every article, and picks the closest matches. A router does the same comparison against each topic to decide which cluster a question belongs to.</li>
+      <li><strong>The thinking step is new in v2.</strong> Each panel reads its top facts (3, 5 or 8 — pick above) and a small instruction model (Qwen2.5 0.5B) writes a <em>new</em> answer from them, instead of quoting one fact. The prompt tells it to use only the facts it read, to say so when the facts don't answer the question, and to state its assumption out loud when the question is ambiguous. Below each answer you can see exactly which facts it read and how it decided.</li>
+      <li><strong>If a model can't load</strong> (offline, or your browser blocks it), the page falls back and says so in the badges up top: keyword matching for the router, and quoting the closest fact for the answer. The demo still works. Model loads retry once via a mirror host and show the real error message, so a failure is never silent.</li>
+      <li><strong>The tradeoff is the point.</strong> The routed brain is much faster and scans far fewer nodes, but if the router picks the wrong topic, it can miss the best answer entirely — and now it writes its answer from the wrong facts, so you can watch it go wrong. Try a question that sits between two topics and watch the two brains disagree.</li>
+      <li>Times shown are real measured compute time — retrieve time (matching the question) and write time (the thinking model) separately — not the animation time.</li>
     </ul>
   </section>
 </main>
