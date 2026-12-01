@@ -1,88 +1,220 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Brain Tests — Full Scan vs Routed Scan</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How a Real AI Is Made — AI Brain Tests</title>
 <link rel="stylesheet" href="styles.css">
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
-}
-</script>
 </head>
 <body>
-<header>
-  <h1>AI Brain Tests</h1>
-  <p class="sub">One brain, two ways to use it. Ask a question and watch a normal AI scan
-  <strong>every</strong> node — then watch a routed AI scan only the one part of the
-  brain the question belongs to. Same question, same brain, different work.
-  New in v2: each brain now <strong>thinks</strong> — it reads its top few facts
-  and writes a new answer from them, instead of just quoting the closest fact.</p>
-  <p class="engine-line">Engine: <span id="engineBadge" class="badge">keyword fallback — loading…</span>
-  <span id="genBadge" class="badge">thinking model — loading…</span>
-  <span id="status" class="status"></span></p>
-  <p class="engine-detail" id="engineDetail"></p>
-  <p class="engine-detail" id="genDetail"></p>
+<header class="hero">
+  <h1>How a real AI is made</h1>
+  <p class="sub">No dictionary. No lookup tricks. A real model with real weights, built in front of you — scroll down to see each step, then talk to it at the bottom.</p>
+  <div class="model-card" id="modelCard">
+    <div class="model-row">
+      <span class="dot" id="tokDot"></span>
+      <span id="tokBadge">Tokenizer — loading…</span>
+    </div>
+    <div class="model-row">
+      <span class="dot" id="genDot"></span>
+      <span id="genBadge">Thinking model — loading…</span>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">Starting download…</div>
+    </div>
+    <div class="load-detail" id="loadDetail"></div>
+    <div class="spinner-row" id="spinnerRow"><span class="spinner"></span><span id="spinnerText">Loading the brain…</span></div>
+  </div>
+  <p class="honest">Honest note: this is a small model — Qwen2.5 with 0.5 billion parameters. Its answers will be rough and sometimes wrong. That is the point: you are seeing a real small AI, not a big one.</p>
 </header>
 
 <main>
-  <section class="ask-box">
-    <div class="ask-row">
-      <input id="question" type="text" placeholder="Ask the brain something… e.g. Which planet is known as the Red Planet?" autocomplete="off">
-      <button id="askBtn">Ask</button>
-    </div>
-    <div id="examples" class="examples"></div>
-    <div class="k-control" id="kControl">Facts each brain reads:
-      <button type="button" data-k="3">3</button><button type="button" data-k="5" class="active">5</button><button type="button" data-k="8">8</button>
-      <span class="k-note">The routed brain reads only from its picked cluster.</span>
-    </div>
-  </section>
+<!-- STEP 1 -->
+<section class="step" id="step1">
+  <div class="step-num">Step 1</div>
+  <h2>Words become tokens</h2>
+  <p>A model cannot read letters. It reads <b>tokens</b> — chunks of text, each with its own ID number. "Unbelievable" is not one piece to a model; it is three: <i>un</i> + <i>belie</i> + <i>vable</i>. Type anything and see it split by the real tokenizer from the model below.</p>
+  <div class="input-row">
+    <input id="tokInput" type="text" value="Hello world, this is a real AI" placeholder="Type something…">
+    <button id="tokBtn" class="btn" disabled>Split it</button>
+  </div>
+  <div class="tok-status" id="tokStatus">Waiting for the tokenizer to load…</div>
+  <div class="tokens" id="tokenChips"></div>
+  <div class="examples" id="tokExamples"></div>
+</section>
 
-  <section class="panels">
-    <div class="panel" id="panelFull">
-      <h2>Full brain <span class="tag">scans everything</span></h2>
-      <p class="panel-note">Every node in the brain lights up, one after another. It reads its top facts (blue balls stay lit) and writes a new answer from them.</p>
-      <div class="canvas-wrap" id="wrapFull"><p class="canvas-fallback">3D view loading…</p></div>
-      <div class="result" id="resultFull"><p class="placeholder">Ask a question to see the full-brain answer here.</p></div>
-    </div>
+<!-- STEP 2 -->
+<section class="step" id="step2">
+  <div class="step-num">Step 2</div>
+  <h2>Tokens become numbers</h2>
+  <p>Every token is looked up in a giant table called the <b>embedding table</b> and turned into a list of <b id="embedDimLabel">896</b> numbers — its vector. Words with similar meanings end up with similar lists of numbers, so they sit near each other. Tap a word to see its real vector from this model's table.</p>
+  <div class="words" id="wordChips"></div>
+  <div class="vec-status" id="vecStatus">Waiting for the model to load…</div>
+  <canvas id="vecCanvas" width="640" height="90"></canvas>
+  <div class="vec-readout" id="vecReadout"></div>
+  <h3>Same words, plotted in 2D</h3>
+  <p>896 numbers are too many to draw, so real maths (PCA) squashes each word's vector down to 2 numbers for the plot. Similar words should land near each other. Every point below is a real vector from the real model — nothing here is made up.</p>
+  <canvas id="pcaCanvas" width="640" height="420"></canvas>
+  <div class="vec-status" id="pcaStatus"></div>
+  <div class="cosine" id="cosineList"></div>
+  <p class="math-note">The maths: token → its ID → row <i>ID</i> of the embedding table → a vector of <b>896</b> numbers. The table itself has 151,936 rows (one per token) × 896 numbers — about 136 million numbers, learned during training.</p>
+</section>
 
-    <div class="panel" id="panelRouted">
-      <h2>Routed brain <span class="tag">scans one slice</span></h2>
-      <p class="panel-note">A router reads the question first, picks the one topic it belongs to, and only that cluster is scanned — then it writes an answer from just those facts.</p>
-      <div class="canvas-wrap" id="wrapRouted"><p class="canvas-fallback">3D view loading…</p></div>
-      <div class="router" id="routerInfo"><p class="placeholder">The router's pick will appear here.</p></div>
-      <div class="result" id="resultRouted"><p class="placeholder">Ask a question to see the routed-brain answer here.</p></div>
-    </div>
-  </section>
+<!-- STEP 3 -->
+<section class="step" id="step3">
+  <div class="step-num">Step 3</div>
+  <h2>The network</h2>
+  <p>This is the real model: <b>Qwen2.5-0.5B-Instruct</b>. It is a stack of identical layers. A token's numbers pass through all 24 layers, and each layer's weights reshape them a little — that reshaping, repeated 24 times, is what turns "The capital of France is" into "Paris".</p>
+  <p><b>It comes pre-trained.</b> Its makers fed it huge amounts of text and then gave us the finished weights — we download those weights, we do not train this model on this page. Qwen's exact training data is not public, so nobody can show you the exact text it learned from. This page shows how a trained model works; it does not train one this size. The tiny network in Step 4 is the part that <i>does</i> get trained, live, in front of you.</p>
+  <div class="stats" id="modelStats"></div>
+  <p class="schematic-note">SCHEMATIC: a real layer holds 896 numbers per token — far too many to draw one by one. The stack below is a map of the real model, not a drawing of every neuron.</p>
+  <div class="layers" id="layerList"></div>
+  <div class="layer-detail" id="layerDetail">Tap a layer above to see its real numbers.</div>
+  <div class="pulse-wrap"><div class="pulse" id="pulseBar"></div><span class="pulse-label">a token's numbers travelling through the 24 layers (schematic)</span></div>
+</section>
 
-  <div id="agreement" class="agreement"></div>
+<!-- STEP 3.5 : NODE MATH -->
+<section class="step" id="stepNode">
+  <div class="step-num">Step 3½</div>
+  <h2>The maths inside one node</h2>
+  <p>Everything a node does is one small calculation. It takes numbers in, multiplies each one by its <b>weight</b> (how much it listens to that input), adds them all up, adds a <b>bias</b> (a nudge), then squashes the result through an <b>activation function</b> — that decides how strongly it fires. Move the sliders: every number below is computed live from them.</p>
+  <div class="node-demo">
+    <div class="sliders" id="nodeSliders"></div>
+    <div class="node-steps" id="nodeSteps"></div>
+    <canvas id="actCanvas" width="640" height="220"></canvas>
+    <div class="node-out" id="nodeOut"></div>
+  </div>
+  <p class="math-note">These weights are the same kind of numbers the training demo in the next step changes. Training <i>is</i> moving these sliders until the answers come out right.</p>
+</section>
 
-  <section class="legend-box">
-    <h3>Brain map — one node per Wikipedia article</h3>
-    <div id="legend" class="legend"></div>
-    <p class="fine">Drag a brain to spin it. Scroll to zoom. Each coloured ball is one article;
-    balls of the same colour are one topic. The bright white ball at the end of a scan is the article the brain picked as its best match; the blue balls are the other facts it read for this question.</p>
-  </section>
+<!-- STEP 4 — THE SMALL MODEL, START TO FINISH -->
+<div id="journey">
 
-  <section class="how">
-    <h3>How it works</h3>
-    <ul>
-      <li><strong>The brain</strong> is a small slice of real Simple Wikipedia: <span id="factCount">…</span> articles in 8 topics, baked into <code>data.json</code>. Every article is one node in the 3D graph.</li>
-      <li><strong>The router</strong> is a tiny neural model (all-MiniLM-L6-v2, 23M parameters) running in your browser. It turns your question into a list of numbers, compares them with every article, and picks the closest matches. A router does the same comparison against each topic to decide which cluster a question belongs to.</li>
-      <li><strong>The thinking step is new in v2.</strong> Each panel reads its top facts (3, 5 or 8 — pick above) and a small instruction model (Qwen2.5 0.5B) writes a <em>new</em> answer from them, instead of quoting one fact. The prompt tells it to use only the facts it read, to say so when the facts don't answer the question, and to state its assumption out loud when the question is ambiguous. Below each answer you can see exactly which facts it read and how it decided.</li>
-      <li><strong>If a model can't load</strong> (offline, or your browser blocks it), the page falls back and says so in the badges up top: keyword matching for the router, and quoting the closest fact for the answer. The demo still works. Model loads retry once via a mirror host and show the real error message, so a failure is never silent.</li>
-      <li><strong>The tradeoff is the point.</strong> The routed brain is much faster and scans far fewer nodes, but if the router picks the wrong topic, it can miss the best answer entirely — and now it writes its answer from the wrong facts, so you can watch it go wrong. Try a question that sits between two topics and watch the two brains disagree.</li>
-      <li>Times shown are real measured compute time — retrieve time (matching the question) and write time (the thinking model) separately — not the animation time.</li>
-    </ul>
-  </section>
+<section class="step" id="step4Birth">
+  <div class="step-num">Step 4 · Birth</div>
+  <h2>It starts knowing nothing</h2>
+  <p>Forget the big model for a minute. Here is a <b>small</b> model — a tiny network with about 29,000 numbers in it — and you are about to watch its whole life. Its job is a mini version of the Wikipedia brain: answer simple questions about planets, animals, and everyday things. Right now it is newborn: every weight is <b>random</b>, so it knows nothing at all. These are its real starting weights — the word "mars" as 16 random numbers:</p>
+  <div class="mlp-weights" id="birthWeights"></div>
+  <p>Ask it one question and it guesses blindly. Here is its very first answer, before it has seen a single fact:</p>
+  <div class="mlp-weights" id="birthGuess"></div>
+  <p class="math-note">That is what "untrained" looks like: random numbers in, a confident-sounding nonsense answer out. Everything after this is how those numbers stop being random.</p>
+</section>
+
+<section class="step" id="step4Data">
+  <div class="step-num">Step 4 · Data</div>
+  <h2>What it learns from</h2>
+  <p>A model learns from <b>examples</b> — a question plus the correct answer. This one gets <b id="vocabLine">119 question–answer pairs</b> about planets, animals, food, and everyday things. A few of them:</p>
+  <div class="corpus-list" id="corpusList">
+    <div>“What planet is called the red planet?” → <b>mars</b></div>
+    <div>“What is the largest planet?” → <b>jupiter</b></div>
+    <div>“What do cows eat?” → <b>grass</b></div>
+    <div>“What animal says moo?” → <b>a cow</b></div>
+    <div>“What fruit is yellow?” → <b>a banana</b></div>
+    <div>“What is made from milk?” → <b>cheese</b></div>
+    <div>“How many days are in a week?” → <b>seven</b></div>
+    <div>“What color is the sky?” → <b>blue</b></div>
+    <div>“What is the largest ocean?” → <b>the pacific ocean</b></div>
+    <div>“What falls from clouds?” → <b>rain</b></div>
+    <div>“What do bees make?” → <b>honey</b></div>
+    <div>“What is the fastest land animal?” → <b>a cheetah</b></div>
+    <div>…and 107 more just like these.</div>
+  </div>
+  <p>As it trains, the examples are fed in live, 16 at a time. Watch the newest batch go in:</p>
+  <div class="mlp-examples" id="trainExamples">No examples fed yet — keep scrolling and it starts learning.</div>
+  <p class="math-note">This list is the <b>training data</b> — the only facts it will ever see. At test time it never looks at this list again. It has to carry everything in its weights.</p>
+</section>
+
+<section class="step" id="step4Guess">
+  <div class="step-num">Step 4 · Guess</div>
+  <h2>How it makes a guess</h2>
+  <p>Take one question and run it through the network — the <b>forward pass</b>, the same maths as the node demo above, done once per word. The question's words go in, the hidden state updates word by word, and at the end the network gives every word in its vocabulary a chance of being the next word. This is live: the numbers below come from the network's <i>current</i> weights, so they change as it learns.</p>
+  <div class="mlp-weights" id="guessDisplay"></div>
+</section>
+
+<section class="step" id="step4Loss">
+  <div class="step-num">Step 4 · How wrong it is</div>
+  <h2>How wrong it is</h2>
+  <p>A guess is only useful if you can measure how wrong it was. That measurement is called the <b>loss</b>. If the right word is "mars" and the network gave "mars" a 90% chance, the loss is tiny. If it gave "mars" a 1% chance, the loss is big. Same question as above, live:</p>
+  <div class="mlp-weights" id="lossDisplay"></div>
+  <p class="math-note">Loss is just a number for "how wrong". Training is the job of making that number smaller.</p>
+</section>
+
+<section class="step" id="step4Update">
+  <div class="step-num">Step 4 · Learning from being wrong</div>
+  <h2>Learning from being wrong</h2>
+  <p>Here is the whole trick of AI. After a wrong guess, the network <b>nudges every weight a little in the direction that would have made that guess better</b> — that is gradient descent, in plain words. One small nudge, one batch at a time. Below is the most recent nudge it actually made: the loss on the sample question before and after, and three of its weights before and after. The changes look tiny — that is the point. Thousands of tiny nudges add up to learning.</p>
+  <div class="mlp-weights" id="updateDisplay">No learning step has happened yet — keep scrolling.</div>
+  <button id="stepOnceBtn" class="btn">Do one learning step by hand</button>
+</section>
+
+<section class="step" id="step4">
+  <div class="step-num">Step 4 · Repeat</div>
+  <h2>Repeat, epoch after epoch</h2>
+  <p>One nudge does almost nothing. But the network does it thousands of times — batch after batch, round after round — and the loss falls and the answers get better. This section is training <b>right now</b>: it started by itself when you scrolled here, and it pauses when you scroll away. Watch the weights, the loss curve, and the check score move while you watch.</p>
+  <div class="train-controls">
+    <button id="trainBtn" class="btn primary">Start training</button>
+    <button id="resetBtn" class="btn">Reset weights</button>
+    <span class="train-stats" id="trainStats">Step 0 · Loss — · Check questions —</span>
+  </div>
+  <canvas id="rnnCanvas" width="640" height="220"></canvas>
+  <div class="mlp-weights" id="liveWeights"></div>
+  <canvas id="lossCanvas" width="640" height="180"></canvas>
+  <div class="loss-note">Loss = how wrong it was, averaged over a batch. Lower is better. It should fall from about 5.7 toward 0.</div>
+</section>
+
+<section class="step" id="step4Works">
+  <div class="step-num">Step 4 · It works</div>
+  <h2>It works — ask it yourself</h2>
+  <p>After all that training, the little model can answer the questions it learned — from its weights, not from a lookup. <b>Ask it something</b> from the topics it learned (planets, animals, food, everyday things). Try one of these, or type your own:</p>
+  <div class="examples" id="askExamples"></div>
+  <div class="input-row">
+    <input id="askInput" type="text" placeholder="Ask it a question…" value="What planet is called the red planet?">
+    <button id="askBtn" class="btn primary">Ask</button>
+  </div>
+  <div class="mlp-weights" id="askAnswer">Ask a question above and its answer will appear here — generated one word at a time from its weights.</div>
+  <div class="mlp-weights" id="askStatus"></div>
+  <p class="math-note">Be honest about it: this model is tiny, so its answers will be rough and sometimes wrong, and it only knows the small set of facts it trained on. That is the point — a real small AI, not a lookalike. The Wikipedia brain we made before just looked facts up; this one carries them in its weights.</p>
+  <button id="checkAllBtn" class="btn">Check it on all 119 questions</button>
+  <div class="mlp-weights" id="checkAllResult"></div>
+</section>
+
+</div><!-- /journey -->
+
+<!-- STEP 5 -->
+<section class="step" id="step5">
+  <div class="step-num">Step 5</div>
+  <h2>How it writes</h2>
+  <p>A chat model does not write whole sentences at once. It predicts <b>one word</b>, adds it to the sentence, and predicts the next one — hundreds of times. Here you can watch it happen with the model's real probabilities. The bars below are the model's actual next-word chances for your prompt.</p>
+  <div class="input-row">
+    <input id="nextInput" type="text" value="The capital of France is" placeholder="Start a sentence…">
+    <button id="nextBtn" class="btn" disabled>Predict the next word</button>
+  </div>
+  <div class="next-status" id="nextStatus">Waiting for the model to load…</div>
+  <div class="top5" id="top5"></div>
+  <div class="sentence" id="builtSentence"></div>
+  <button id="keepBtn" class="btn" disabled>Keep writing (add the top word and predict again)</button>
+</section>
+
+<!-- CHAT -->
+<section class="step chat" id="chat">
+  <div class="step-num">Talk to it</div>
+  <h2>Ask the real model</h2>
+  <p>Everything above is how it works. This is the model itself, answering from its own weights — nothing retrieved, nothing quoted. It streams its answer one token at a time, the same way it wrote the sentence above. Remember: this model was trained by its makers on huge amounts of text before it ever reached your browser — we are not training it here, and its exact training data is not public.</p>
+  <p><b>Same process, scaled up.</b> The little model you just watched learn did exactly this — guess, measure how wrong, nudge the weights, repeat — on one tiny task with a few thousand examples. This big model learned the same way, on far more data, for far longer, until it could do this: answer questions.</p>
+  <div class="chat-log" id="chatLog">
+    <div class="chat-msg model"><b>Model:</b> Hi — I am a small model running entirely in your browser. Ask me something.</div>
+  </div>
+  <div class="input-row">
+    <input id="chatInput" type="text" placeholder="Ask something…" disabled>
+    <button id="chatSend" class="btn primary" disabled>Send</button>
+  </div>
+  <div class="chat-status" id="chatStatus">Waiting for the model to load…</div>
+</section>
 </main>
 
 <footer>
-  <p>Article text: <a href="https://simple.wikipedia.org/">Simple Wikipedia</a> (CC BY-SA). Code: this repository. No server, no API key, no tracking — everything runs in your browser.</p>
+  <p>Built with <a href="https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct">Qwen2.5-0.5B-Instruct</a> running in your browser via Transformers.js. No server, no account, no key — your words never leave this device.</p>
 </footer>
 
 <script type="module" src="app.js"></script>

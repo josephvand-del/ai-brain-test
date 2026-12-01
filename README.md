@@ -1,58 +1,67 @@
-# AI Brain Tests
+# AI Brain Tests — v3
 
-One brain, two ways to use it. Ask a question in plain text and watch a normal AI
-scan **every** node — then watch a routed AI scan only the one part of the brain
-the question belongs to. Same question, same brain, different work.
+A real AI, built in front of you. One scrolling page that shows how a real AI
+is made, step by step, then lets you talk to it at the bottom.
 
-**v2 adds a thinking step.** Each brain now reads its top few facts and a small
-model writes a *new* answer from them, instead of just quoting the closest fact.
-That is the difference between matching and thinking — and you can watch it
-happen: the facts each brain read are listed under its answer, with scores.
-
-Live demo (GitHub Pages): https://josephvand-del.github.io/ai-brain-test/
+Live at: https://josephvand-del.github.io/ai-brain-test/
 
 ## What it is
 
-- **The brain** is a small slice of real Simple Wikipedia: 120 articles in
-  8 topics (Animals, Space, History, Science, Geography, Sports, Food,
-  Technology), stored in `data.json`. Every article is one node in the 3D graph,
-  grouped into a coloured topic cluster. Article text is real Wikipedia extracts
-  (CC BY-SA), fetched from the Simple Wikipedia REST API — never invented.
-- **The router** is a tiny neural embedding model (all-MiniLM-L6-v2, 23M
-  parameters) running in your browser via
-  [@huggingface/transformers 3.7.0](https://www.npmjs.com/package/@huggingface/transformers).
-  It turns your question into numbers, compares them with every article, and
-  picks the closest matches. A router does the same comparison against each
-  topic to decide which cluster a question belongs to.
-- **The thinking model** is a small instruction model (Qwen2.5 0.5B,
-  `onnx-community/Qwen2.5-0.5B-Instruct`) running in your browser. It reads the
-  top facts each panel retrieved and writes a new answer from them — grounded
-  by a prompt that says to use only those facts, to say so when they don't
-  answer the question, and to state its assumption out loud when the question
-  is ambiguous. It runs on WebGPU when the browser offers it, otherwise on
-  WASM (CPU). First run downloads ~300–500 MB; the model is cached after that.
-- **If a model can't load** (offline, or the browser blocks it), the page falls
-  back and says so in the badges up top: keyword matching for the router, and
-  quoting the closest fact for the answer. Model loads retry once via a mirror
-  host and show the real error message, so a failure is never silent.
-- **The point is the tradeoff.** The routed brain is much faster and scans far
-  fewer nodes — but if the router picks the wrong topic, it writes its answer
-  from the wrong facts, so you can watch it go wrong. Try a question that sits
-  between two topics and watch the two brains disagree.
+- **Step 1 — Words become tokens:** type text and see it split into the
+  model's real tokens with their real IDs, using the real tokenizer.
+- **Step 2 — Tokens become numbers:** a real 896-number embedding vector for a
+  word, read out of the model's actual embedding table, plus a real 2D plot
+  (PCA, implemented in plain JS) of 20 words' real vectors, with cosine
+  similarity numbers between word pairs.
+- **Step 3 — The network:** the real Qwen2.5-0.5B-Instruct config — 24 layers,
+  hidden size 896, 14 attention heads, 151,936-token vocabulary, ~494M
+  parameters. Tap any layer for its real numbers.
+- **Step 3½ — The math behind a node:** sliders for inputs, weights, and a
+  bias; every step (input × weight, sum, + bias, sigmoid) computed live from
+  the sliders, with the activation curve and the value marked on it.
+- **Step 4 — How it learns:** a real tiny network (a word-level RNN, ~29,000
+  weights) trained live in the browser with hand-written forward pass,
+  backprop through time, and Adam updates. Its job is a mini version of the
+  Wikipedia brain, but real: it learns 119 simple facts (question → answer)
+  and answers questions from its weights — no lookup, no retrieval. The page
+  walks it through its whole life as you scroll: birth (random weights, a
+  nonsense first answer) → data (the facts, fed in live) → guess → loss →
+  weight update → repeat (loss falling, check questions answered right) → it
+  works (ask it yourself).
+- **Step 5 — How it writes:** next-word prediction from the model's real
+  logits — top-5 candidates with real probabilities, one word at a time.
+- **Talk to it:** a chat with the real model, streaming tokens from its own
+  weights.
+
+## The model
+
+`onnx-community/Qwen2.5-0.5B-Instruct` via `@huggingface/transformers@3.7.0`,
+loaded in the browser. WebGPU (q4f16, ~460 MB) first if available, else WASM
+CPU (q4, ~750 MB). Models are cached by the library in the browser Cache API,
+so a reload does not re-download them.
+
+## Honesty rules
+
+- No fake numbers, tokens, weights, probabilities, or answers. Every point on
+  the plot is a real vector from the real model, reduced by real PCA math.
+- Anything that is only a sketch is labelled SCHEMATIC.
+- If something cannot load, the page says so with the real error — it never
+  fakes an answer.
+- The training demo really trains (loss falls or it is broken); the chat
+  really generates.
+- It is a small model (0.5B parameters), so answers will be rough and
+  sometimes wrong — that is the point of seeing a real small AI.
 
 ## Files
 
-| File | What it is |
-|---|---|
-| `index.html` | Page structure, question box, the two panels |
-| `app.js` | Brain logic: router, matcher, generator, 3D scenes, scan animation |
-| `styles.css` | Dark theme, responsive panels |
-| `data.json` | 120 Wikipedia facts: id, topic, title, text, url |
-| `README.md` | This file |
+- `index.html` — the whole page (sections in order: tokens → numbers →
+  network → node math → training → next-word → chat)
+- `app.js` — everything: model loading, tokenizer demo, embedding-table
+  reader (ONNX protobuf parsing over HTTP Range requests), PCA, node-math
+  demo, MLP trainer, next-word prediction, chat
+- `styles.css` — mobile-first styling
 
-No build step, no server, no API key. Static files only. The 3D view uses
-Three.js 0.160.0 and the neural models use @huggingface/transformers 3.7.0,
-both pinned from the jsDelivr CDN and loaded at runtime.
+No build step, no server, no API keys. Static files only.
 
 ## Run it locally
 
@@ -62,31 +71,12 @@ python3 -m http.server 8000
 ```
 
 (A plain `file://` open works for the page itself, but the ES module import
-and `fetch('data.json')` need a local server.)
+needs a local server.)
 
-## How the two scans work
+## History
 
-1. You ask a question. Pick how many facts each brain reads (3, 5 or 8).
-2. **Full brain** scores the question against all 120 articles, keeps the top
-   few, animates a scan through every node (~3 s), and a small model writes a
-   new answer from the facts it read. The facts it read stay lit blue; the
-   best match ends white.
-3. **Routed brain** scores the question against the 8 topic centroids, picks
-   the best topic, scores only that cluster's ~15 articles, keeps its top few,
-   animates a scan through just those nodes (~1 s), and writes its answer from
-   just those facts.
-4. Below each panel: the written answer (or the closest fact as a clearly
-   labeled quote if the thinking model hasn't loaded), how it decided, the
-   facts it read with their scores, nodes scanned ("15 of 120 nodes"), and
-   real measured compute time split into retrieve ms and write ms.
-5. An agreement bar says whether both brains read the same best fact — and
-   says so plainly when they didn't.
-
-Try these:
-
-- "Which planet is known as the Red Planet?" → Space
-- "What do giant pandas eat?" → Animals
-- "What is the largest ocean on Earth?" → Geography
-- "What machine can think and learn like a human?" → Technology
-- "What planet has the best resources Earth needs?" → the question that showed
-  v1 could only quote a fact. Watch v2 combine facts and state its assumption.
+- v1: 3D demo of a full-scan brain vs a routed-scan brain over 120 Wikipedia
+  facts.
+- v2: added a generation step on top of the same retrieval.
+- v3: scrapped the retrieval/dictionary approach entirely — a real model,
+  built step by step in front of the user.
