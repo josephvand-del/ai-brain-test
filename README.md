@@ -36,9 +36,12 @@ Live at: https://josephvand-del.github.io/ai-brain-test/
 ## The model
 
 `onnx-community/Qwen2.5-0.5B-Instruct` via `@huggingface/transformers@3.7.0`,
-loaded in the browser. WebGPU (q4f16, ~460 MB) first if available, else WASM
-CPU (q4, ~750 MB). Models are cached by the library in the browser Cache API,
-so a reload does not re-download them.
+loaded in the browser. The loader first asks the device for a real WebGPU
+adapter — if there is one, WebGPU (q4f16, ~460 MB); otherwise straight to
+WASM CPU (q4, ~750 MB), with no fixed download timeout (a stall watchdog
+fails it only if nothing arrives for two minutes) and a mirror retry. Models
+are cached by the library in the browser Cache API, so a reload does not
+re-download them.
 
 ## Honesty rules
 
@@ -80,3 +83,10 @@ needs a local server.)
 - v2: added a generation step on top of the same retrieval.
 - v3: scrapped the retrieval/dictionary approach entirely — a real model,
   built step by step in front of the user.
+- v3.1: fixed the big-model loader — it used to check only that
+  `navigator.gpu` exists (true on phones with no usable adapter), then fail
+  on "Failed to get GPU adapter" before any download started and never
+  visibly fall back to WASM. Now it probes for a real adapter first, goes
+  straight to WASM when there is none, and the ~750 MB download has no
+  fixed timeout (a stall watchdog fails it only if nothing arrives for two
+  minutes), with live MB progress.

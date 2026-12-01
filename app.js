@@ -11,7 +11,14 @@ const MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
 const CONFIG_URL = 'https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/config.json';
 const GEN_MAX_TOKENS = 150;
 const GEN_TIMEOUT_MS = 120000;
-const MODEL_TIMEOUT_MS = 300000;
+// The big model file is ~750 MB. There is NO fixed wall-clock timeout on
+// the download itself: it is allowed to take as long as it keeps moving.
+// It only gives up if nothing arrives for MODEL_STALL_MS, or after a very
+// long last-resort cap. (The old 300s cap could kill a slow-but-healthy
+// phone download.)
+const MODEL_STALL_MS = 120000;
+const MODEL_OVERALL_MS = 30 * 60 * 1000;
+const ADAPTER_TIMEOUT_MS = 8000;
 
 // Config verified live from config.json on 2026-12-01. Used until the live
 // fetch below confirms (or corrects) it.
@@ -34,6 +41,8 @@ let embedFileName = 'model_q4.onnx'; // WASM path; WebGPU uses model_q4f16.onnx
 let loadStart = 0;
 let elapsedTimer = null;
 const progressFiles = new Map(); // file -> {loaded, total}
+let lastProgressAt = 0; // last time any download progress arrived
+let bigFileDone = false; // true once a .onnx model file has fully downloaded
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
@@ -90,8 +99,12 @@ function stopSpinner() {
 }
 function onProgress(p) {
   if (!p || !p.file) return;
+  lastProgressAt = now();
   if (p.status === 'progress') progressFiles.set(p.file, { loaded: p.loaded || 0, total: p.total || 0 });
-  else if (p.status === 'done') progressFiles.set(p.file, { loaded: p.total || 0, total: p.total || 0 });
+  else if (p.status === 'done') {
+    progressFiles.set(p.file, { loaded: p.total || 0, total: p.total || 0 });
+    if (p.file.endsWith('.onnx')) bigFileDone = true;
+  }
   updateProgress();
 }
 
@@ -138,18 +151,62 @@ async function fetchConfig() {
     console.warn('Live config fetch failed — using the verified copy.', e);
   }
 }
+// Ask the device for a real graphics adapter BEFORE trying WebGPU.
+// navigator.gpu exists on many phones that have NO usable adapter, so
+// checking `navigator.gpu` alone sends those phones down a doomed path:
+// a wasted attempt, then the confusing "Failed to get GPU adapter" error.
+// If there is no adapter, WebGPU is never attempted at all.
+async function webgpuAvailable() {
+  if (typeof navigator === 'undefined' || !navigator.gpu) return false;
+  try {
+    const adapter = await withTimeout(navigator.gpu.requestAdapter(), ADAPTER_TIMEOUT_MS, 'WebGPU adapter check');
+    return !!adapter;
+  } catch (e) {
+    return false;
+  }
+}
+// Wait for a model download with a STALL watchdog instead of a fixed
+// timeout: the download may take as long as it keeps moving (a ~750 MB
+// file on a phone connection can take many minutes), and it only fails if
+// no progress arrives for MODEL_STALL_MS, or after a very long last-resort
+// cap. Progress events — or the .onnx file finishing — reset the stall
+// clock, so a slow-but-healthy download is never killed for being slow.
+function loadWithWatchdog(promise, label) {
+  lastProgressAt = now();
+  bigFileDone = false;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (ok, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(overall);
+      clearInterval(watch);
+      if (ok) resolve(value); else reject(value);
+    };
+    const overall = setTimeout(() => {
+      finish(false, new Error(label + ' did not finish within ' + Math.round(MODEL_OVERALL_MS / 60000) + ' minutes'));
+    }, MODEL_OVERALL_MS);
+    const watch = setInterval(() => {
+      if (!bigFileDone && now() - lastProgressAt > MODEL_STALL_MS) {
+        finish(false, new Error(label + ' stalled — no download progress for ' + Math.round(MODEL_STALL_MS / 1000) + 's'));
+      }
+    }, Math.min(10000, MODEL_STALL_MS / 2)); // poll at most twice per stall window
+    promise.then((v) => finish(true, v), (e) => finish(false, e));
+  });
+}
 async function loadModelOnce(device, dtype) {
   const Tmod = await loadTransformers();
+  progressFiles.clear(); // drop any stale partial entries from a failed attempt
   const attempt = () => Tmod.AutoModelForCausalLM.from_pretrained(MODEL_ID, {
     device, dtype, progress_callback: onProgress,
   });
   try {
-    return await withTimeout(attempt(), MODEL_TIMEOUT_MS, 'Thinking model (' + device + ')');
+    return await loadWithWatchdog(attempt(), 'Thinking model (' + device + ')');
   } catch (e1) {
     console.warn('Model load failed on huggingface.co — retrying via mirror.', e1);
     try {
       if (Tmod.env && 'remoteHost' in Tmod.env) Tmod.env.remoteHost = 'https://hf-mirror.com';
-      return await withTimeout(attempt(), MODEL_TIMEOUT_MS, 'Thinking model (' + device + ')');
+      return await loadWithWatchdog(attempt(), 'Thinking model (' + device + ')');
     } catch (e2) {
       if (Tmod.env && 'remoteHost' in Tmod.env) Tmod.env.remoteHost = 'https://huggingface.co';
       throw new Error(((e2 && e2.message) || e2) + ' (first try: ' + ((e1 && e1.message) || e1) + ')');
@@ -157,22 +214,42 @@ async function loadModelOnce(device, dtype) {
   }
 }
 async function loadModel() {
-  setBadge('genBadge', 'Thinking model — downloading (first run, ~500–800 MB)…');
+  setBadge('genBadge', 'Thinking model — starting…');
   setLoadDetail('');
   startElapsed();
   try {
-    if (typeof navigator !== 'undefined' && navigator.gpu) {
+    // 1. WebGPU ONLY if this device actually has a graphics adapter.
+    // The old check (`navigator.gpu` exists) was wrong: it is defined on
+    // many phones with no usable adapter, so those phones tried WebGPU,
+    // failed in under a minute with "Failed to get GPU adapter" — before
+    // any download had even started — and the error looked like the whole
+    // load had failed. Now the adapter is probed first; no adapter means
+    // WebGPU is never attempted and its error can never appear.
+    setLoadDetail('Checking whether this device has a graphics chip for WebGPU…');
+    const hasWebGPU = await webgpuAvailable();
+    if (hasWebGPU) {
       try {
+        setBadge('genBadge', 'Thinking model — downloading the graphics version (~460 MB)…');
         model = await loadModelOnce('webgpu', 'q4f16');
         modelDevice = 'WebGPU';
         embedFileName = 'model_q4f16.onnx';
       } catch (eWeb) {
         console.warn('WebGPU path failed, falling back to WASM.', eWeb);
-        model = await loadModelOnce('wasm', 'q4');
-        modelDevice = 'WASM';
-        embedFileName = 'model_q4.onnx';
+        setLoadDetail('The graphics path did not work on this device — switching to the CPU path…');
+        model = null;
       }
     } else {
+      setLoadDetail('No graphics chip for WebGPU on this device — using the CPU path. Slower to load, same answers.');
+    }
+    // 2. CPU path (WASM): the ~750 MB model. This is a flat, sequential
+    // step — it ALWAYS runs when the graphics path did not produce a
+    // model. There is no fixed download timeout: the progress bar shows
+    // the real MB as they arrive, and the download is allowed to take as
+    // long as it keeps moving. It only gives up if nothing arrives for
+    // two minutes.
+    if (!model) {
+      setBadge('genBadge', 'Thinking model — downloading the CPU version (~750 MB)…');
+      setLoadDetail('Downloading the CPU model — this is a big file and can take several minutes on a slow connection. The bar below shows the real progress.');
       model = await loadModelOnce('wasm', 'q4');
       modelDevice = 'WASM';
       embedFileName = 'model_q4.onnx';
@@ -1239,7 +1316,8 @@ async function nextWordOnce(promptText) {
   const attn = enc.attention_mask;
   const out = await model({ input_ids: inputIds, attention_mask: attn });
   const logits = out.logits; // shape [1, seq, vocab]
-  const last = logits.data.slice(logits.data.length - 151936);
+  const vocabSize = (model.config && model.config.vocab_size) || 151936;
+  const last = logits.data.slice(logits.data.length - vocabSize);
   let maxLogit = -Infinity;
   for (let i = 0; i < last.length; i++) if (last[i] > maxLogit) maxLogit = last[i];
   const probs = new Float64Array(last.length);
