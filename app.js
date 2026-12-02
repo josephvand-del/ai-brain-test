@@ -233,8 +233,9 @@ function drawHeatmap(canvas, row) {
 // rotate the points, project with a little perspective, draw. No library,
 // no WebGL — the scene is 28 arrows, so a plain canvas stays smooth on a
 // phone and the page never waits on a download.
-const VIEW3D = { yaw: 0.6, pitch: 0.35, selA: 'king', selB: 'queen', showAnalogy: false, analogyStep: 0 };
+const VIEW3D = { yaw: 0.6, pitch: 0.35, selA: 'king', selB: 'queen', showAnalogy: false, analogyStep: 0, zoom: 1 };
 const GRAPH3D_F = 8; // focal length, in units of the plot radius
+const ZOOM3D_MIN = 0.5, ZOOM3D_MAX = 4; // zoom limits: close enough to read labels, never a dot
 
 function project3d(p, W, H) {
   const [x, y, z] = p;
@@ -243,7 +244,7 @@ function project3d(p, W, H) {
   const cp = Math.cos(VIEW3D.pitch), sp = Math.sin(VIEW3D.pitch);
   const y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp, x2 = x1;
   const s = GRAPH3D_F / (GRAPH3D_F + z2);
-  const scale = Math.min(W, H) * 0.16;
+  const scale = Math.min(W, H) * 0.16 * VIEW3D.zoom; // zoom scales the whole plot around the centre
   return [W / 2 + x2 * scale * s, H / 2 - y2 * scale * s, z2, s];
 }
 
@@ -407,23 +408,74 @@ function setup3d() {
   const cv = $('graph3dCanvas');
   if (!cv) return;
   cv.style.touchAction = 'none';
-  let dragging = false, lx = 0, ly = 0;
+  // One finger (or mouse) drags to rotate; two fingers pinch to zoom;
+  // wheel zooms on desktop; double-tap / double-click resets the zoom.
+  // Pointer Events give touch and mouse through one path, and the
+  // per-pointer map keeps a pinch from also rotating, and a one-finger
+  // drag from ever zooming.
+  const pointers = new Map();
+  let pinchDist = 0, pinched = false;
+  let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   cv.addEventListener('pointerdown', (e) => {
-    dragging = true; lx = e.clientX; ly = e.clientY;
     cv.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, downX: e.clientX, downY: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      pinched = true;
+    }
   });
   cv.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    VIEW3D.yaw += (e.clientX - lx) * 0.01;
-    VIEW3D.pitch = Math.max(-1.2, Math.min(1.2, VIEW3D.pitch + (e.clientY - ly) * 0.01));
-    lx = e.clientX; ly = e.clientY;
-    draw3d();
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, downX: p.downX, downY: p.downY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0 && d > 0) {
+        VIEW3D.zoom = Math.max(ZOOM3D_MIN, Math.min(ZOOM3D_MAX, VIEW3D.zoom * (d / pinchDist)));
+        pinchDist = d;
+        draw3d();
+      }
+    } else if (pointers.size === 1) {
+      VIEW3D.yaw += dx * 0.01;
+      VIEW3D.pitch = Math.max(-1.2, Math.min(1.2, VIEW3D.pitch + dy * 0.01));
+      draw3d();
+    }
   });
-  const end = () => { dragging = false; };
-  cv.addEventListener('pointerup', end);
-  cv.addEventListener('pointercancel', end);
+  const endPointer = (e) => {
+    const p = pointers.get(e.pointerId);
+    // A tap is a press that barely moved — a drag ending is not a tap, so
+    // a double-drag can never reset the zoom by accident.
+    const wasTap = p && pointers.size === 1 && !pinched && e.pointerType === 'touch' &&
+      Math.hypot(e.clientX - p.downX, e.clientY - p.downY) < 10;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      if (wasTap) {
+        const now = performance.now();
+        if (now - lastTapAt < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30) {
+          VIEW3D.zoom = 1; draw3d();
+          lastTapAt = 0;
+        } else { lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY; }
+      }
+      pinched = false; pinchDist = 0;
+    } else if (pointers.size === 1) {
+      pinchDist = 0;
+    }
+  };
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  // Mouse wheel zooms; the canvas takes the scroll so the page doesn't jump.
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    VIEW3D.zoom = Math.max(ZOOM3D_MIN, Math.min(ZOOM3D_MAX, VIEW3D.zoom * Math.exp(-e.deltaY * 0.0015)));
+    draw3d();
+  }, { passive: false });
+  // Double-click (mouse) resets the zoom, same as double-tap.
+  cv.addEventListener('dblclick', () => { VIEW3D.zoom = 1; draw3d(); });
   const reset = $('graph3dReset');
-  if (reset) reset.addEventListener('click', () => { VIEW3D.yaw = 0.6; VIEW3D.pitch = 0.35; draw3d(); });
+  if (reset) reset.addEventListener('click', () => { VIEW3D.yaw = 0.6; VIEW3D.pitch = 0.35; VIEW3D.zoom = 1; draw3d(); });
 }
 let pcaCache = { step: -1, pts3: null, labels: null, links: null };
 function computeStep2() {
@@ -458,7 +510,7 @@ function computeStep2() {
   const gs = $('graph3dStatus');
   if (gs) gs.textContent = 'Live learner embeddings after ' + DEMO.steps + ' training steps (' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' words fed). ' +
     (links.length ? links.length + ' connecting line' + (links.length === 1 ? '' : 's') + ' — pairs whose arrows point together.' : 'No connecting lines yet — the geometry has not formed. Keep scrolling and training.') +
-    ' Drag to turn the graph around.';
+    ' Drag to turn · pinch or scroll to zoom · double-tap to reset.';
   drawRawTable();
   renderAngle();
   renderSimHeatmap();
@@ -544,7 +596,45 @@ function drawRawTable() {
 // word's whole vector — one number per axis. Rendered on canvas (one
 // ImageData pixel per sampled row × axis), so 10,004 rows stay fast on a
 // phone. Every pixel is one real learned number.
-const MATRIX = { labelW: 84, headerH: 18, selRow: null, off: null };
+const MATRIX = { labelW: 84, headerH: 18, selRow: null, off: null, zoom: 1, row0: 0, col0: 0 };
+// The visible window of the table at the current zoom. Zoom 1 shows the
+// whole table (10,004 rows sampled into the canvas height, all 64 axes);
+// zooming in narrows the window so single rows and cells grow big enough
+// to inspect. The horizontal zoom caps at 8x — past that the cells are
+// already wide, and the rows are what need the room.
+function matrixVisible() {
+  const rows = Math.max(1, Math.floor(V / MATRIX.zoom));
+  const cols = Math.max(1, Math.floor(R.E / Math.min(MATRIX.zoom, 8)));
+  return { rows, cols };
+}
+function matrixClampWindow() {
+  const { rows, cols } = matrixVisible();
+  MATRIX.row0 = Math.max(0, Math.min(V - rows, MATRIX.row0));
+  MATRIX.col0 = Math.max(0, Math.min(R.E - cols, MATRIX.col0));
+}
+// Zoom by a factor, anchored at the canvas point (cx, cy): the row and
+// column under that point stay under it, so you zoom into what you're
+// looking at instead of into the top of the table.
+function matrixZoomAt(cx, cy, factor) {
+  const cv = $('matrixCanvas');
+  if (!cv) return;
+  const hw = cv.width - MATRIX.labelW, hh = cv.height - MATRIX.headerH;
+  const fx = Math.max(0, Math.min(1, (cx - MATRIX.labelW) / hw));
+  const fy = Math.max(0, Math.min(1, (cy - MATRIX.headerH) / hh));
+  const v0 = matrixVisible();
+  const rowUnder = MATRIX.row0 + fy * v0.rows;
+  const colUnder = MATRIX.col0 + fx * v0.cols;
+  MATRIX.zoom = Math.max(1, Math.min(64, MATRIX.zoom * factor));
+  const v1 = matrixVisible();
+  MATRIX.row0 = rowUnder - fy * v1.rows;
+  MATRIX.col0 = colUnder - fx * v1.cols;
+  matrixClampWindow();
+  drawMatrix();
+}
+function matrixResetZoom() {
+  MATRIX.zoom = 1; MATRIX.row0 = 0; MATRIX.col0 = 0;
+  drawMatrix();
+}
 function renderMatrixShape() {
   const shapeEl = $('matrixShape'), arithEl = $('matrixArith');
   if (!shapeEl || !arithEl) return;
@@ -568,21 +658,24 @@ function drawMatrix() {
   const labelW = MATRIX.labelW, headerH = MATRIX.headerH;
   const hw = W - labelW, hh = H - headerH;
   const We = DEMO.rnn.params.We;
-  // One pixel per (sampled row, axis): each display row samples one real
-  // table row, so every pixel is one real learned number.
+  const { rows, cols } = matrixVisible();
+  // One pixel per (sampled row, axis) inside the visible window: each
+  // display row samples one real table row, so every pixel is one real
+  // learned number. The colour scale is taken from the visible window,
+  // so zooming into a quiet corner still shows its variation.
   if (!MATRIX.off) { MATRIX.off = document.createElement('canvas'); MATRIX.off.width = R.E; MATRIX.off.height = hh; }
   const octx = MATRIX.off.getContext('2d');
   const img = octx.createImageData(R.E, hh);
   let mx = 0;
   for (let y = 0; y < hh; y++) {
-    const row = Math.floor((y / hh) * V);
-    for (let c = 0; c < R.E; c++) mx = Math.max(mx, Math.abs(We[row * R.E + c]));
+    const row = Math.min(V - 1, MATRIX.row0 + Math.floor((y / hh) * rows));
+    for (let c = 0; c < cols; c++) mx = Math.max(mx, Math.abs(We[row * R.E + MATRIX.col0 + c]));
   }
   mx = mx || 1;
   for (let y = 0; y < hh; y++) {
-    const row = Math.floor((y / hh) * V);
-    for (let c = 0; c < R.E; c++) {
-      const v = We[row * R.E + c] / mx;
+    const row = Math.min(V - 1, MATRIX.row0 + Math.floor((y / hh) * rows));
+    for (let c = 0; c < cols; c++) {
+      const v = We[row * R.E + MATRIX.col0 + c] / mx;
       const o = (y * R.E + c) * 4;
       if (v >= 0) { img.data[o] = 47; img.data[o + 1] = 111; img.data[o + 2] = 237; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * v)); }
       else { img.data[o] = 239; img.data[o + 1] = 83; img.data[o + 2] = 80; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * -v)); }
@@ -593,23 +686,26 @@ function drawMatrix() {
   ctx.fillRect(0, 0, W, H);
   octx.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(MATRIX.off, labelW, headerH, hw, hh);
-  // Axis labels along the top: each column is one axis in the learned
-  // semantic space — Axis 1, Axis 2, and so on.
+  ctx.drawImage(MATRIX.off, 0, 0, cols, hh, labelW, headerH, hw, hh);
+  // Axis labels along the top for the visible columns: each column is one
+  // axis in the learned semantic space.
   ctx.fillStyle = '#9aa0b0';
   ctx.font = '10px system-ui, sans-serif';
-  [1, 16, 32, 48, 64].forEach((a) => {
-    const x = labelW + ((a - 0.5) / R.E) * hw;
-    ctx.textAlign = a === 1 ? 'left' : a === 64 ? 'right' : 'center';
-    ctx.fillText('Axis ' + a, a === 1 ? labelW + 2 : a === 64 ? W - 2 : x, 12);
+  const labelCols = [...new Set([0, Math.floor(cols / 4), Math.floor(cols / 2), Math.floor(3 * cols / 4), cols - 1])];
+  labelCols.forEach((c, li) => {
+    const axis = MATRIX.col0 + c;
+    const x = labelW + ((c + 0.5) / cols) * hw;
+    ctx.textAlign = li === 0 ? 'left' : li === labelCols.length - 1 ? 'right' : 'center';
+    ctx.fillText('Axis ' + (axis + 1), li === 0 ? labelW + 2 : li === labelCols.length - 1 ? W - 2 : x, 12);
   });
-  // Landmark rows, labelled on the left so you can see where words sit.
+  // Landmark rows, labelled on the left so you can see where words sit —
+  // only the ones inside the visible window.
   ctx.textAlign = 'left';
   ctx.font = '10px system-ui, sans-serif';
   ['the', 'king', 'queen', 'dog', 'cat', 'paris', 'water', 'sun'].forEach((w) => {
     const id = wordToId.get(w);
-    if (id === undefined) return;
-    const y = headerH + Math.floor((id / V) * hh);
+    if (id === undefined || id < MATRIX.row0 || id >= MATRIX.row0 + rows) return;
+    const y = headerH + ((id - MATRIX.row0) / rows) * hh;
     ctx.strokeStyle = '#5b8def';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(labelW - 6, y); ctx.lineTo(labelW, y); ctx.stroke();
@@ -617,25 +713,39 @@ function drawMatrix() {
     ctx.fillText(w, 2, y + 3);
   });
   // The tapped stripe, highlighted across the full width.
-  if (MATRIX.selRow !== null) {
-    const y = headerH + Math.floor((MATRIX.selRow / V) * hh);
+  if (MATRIX.selRow !== null && MATRIX.selRow >= MATRIX.row0 && MATRIX.selRow < MATRIX.row0 + rows) {
+    const y = headerH + ((MATRIX.selRow - MATRIX.row0) / rows) * hh;
+    const rh = Math.max(2, hh / rows);
     ctx.strokeStyle = '#7be3a8';
     ctx.lineWidth = 2;
-    ctx.strokeRect(labelW + 1, y - 1, hw - 2, 3);
+    ctx.strokeRect(labelW + 1, y, hw - 2, rh);
   }
 }
 function setupMatrixTap() {
   const cv = $('matrixCanvas');
   if (!cv) return;
-  cv.addEventListener('pointerdown', (e) => {
-    if (!DEMO_READY || !DEMO) return;
+  cv.style.touchAction = 'none';
+  // Tap a cell to read it (the old behaviour); drag to pan the window
+  // when zoomed in; two fingers pinch to zoom; wheel zooms; double-tap
+  // or double-click resets. A tap is a press that barely moves — anything
+  // that travels is a pan, so panning never accidentally selects a cell.
+  const pointers = new Map();
+  let pinchDist = 0, pinched = false;
+  let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+  const toCanvas = (e) => {
     const rect = cv.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (cv.width / rect.width);
-    const y = (e.clientY - rect.top) * (cv.height / rect.height);
+    return {
+      x: (e.clientX - rect.left) * (cv.width / rect.width),
+      y: (e.clientY - rect.top) * (cv.height / rect.height),
+    };
+  };
+  const readCell = (x, y) => {
+    if (!DEMO_READY || !DEMO) return;
     const labelW = MATRIX.labelW, headerH = MATRIX.headerH;
     if (x < labelW || y < headerH) return;
-    const axis = Math.min(R.E - 1, Math.floor(((x - labelW) / (cv.width - labelW)) * R.E));
-    const row = Math.min(V - 1, Math.floor(((y - headerH) / (cv.height - headerH)) * V));
+    const { rows, cols } = matrixVisible();
+    const axis = Math.min(R.E - 1, MATRIX.col0 + Math.floor(((x - labelW) / (cv.width - labelW)) * cols));
+    const row = Math.min(V - 1, MATRIX.row0 + Math.floor(((y - headerH) / (cv.height - headerH)) * rows));
     const word = VOCAB[row];
     const We = DEMO.rnn.params.We;
     const val = We[row * R.E + axis];
@@ -654,7 +764,76 @@ function setupMatrixTap() {
       $('angleA').value = word;
       renderAngle();
     }
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const p = toCanvas(e);
+    pointers.set(e.pointerId, { ...p, downX: p.x, downY: p.y });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      pinched = true;
+    }
   });
+  cv.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const np = toCanvas(e);
+    const dx = np.x - p.x, dy = np.y - p.y;
+    pointers.set(e.pointerId, { ...np, downX: p.downX, downY: p.downY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0 && d > 0) {
+        matrixZoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
+        pinchDist = d;
+      }
+    } else if (pointers.size === 1) {
+      // Drag pans the window — but only once it has actually moved, so a
+      // plain tap never pans.
+      if (Math.hypot(np.x - p.downX, np.y - p.downY) > 8) {
+        const { rows, cols } = matrixVisible();
+        const hw = cv.width - MATRIX.labelW, hh = cv.height - MATRIX.headerH;
+        MATRIX.row0 -= dy * (rows / hh);
+        MATRIX.col0 -= dx * (cols / hw);
+        matrixClampWindow();
+        drawMatrix();
+      }
+    }
+  });
+  const endPointer = (e) => {
+    const p = pointers.get(e.pointerId);
+    const up = toCanvas(e);
+    const wasTap = p && pointers.size === 1 && !pinched &&
+      Math.hypot(up.x - p.downX, up.y - p.downY) < 8;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      if (wasTap) {
+        readCell(up.x, up.y);
+        if (e.pointerType === 'touch') {
+          const now = performance.now();
+          if (now - lastTapAt < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30) {
+            matrixResetZoom();
+            lastTapAt = 0;
+          } else { lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY; }
+        }
+      }
+      pinched = false; pinchDist = 0;
+    } else if (pointers.size === 1) {
+      pinchDist = 0;
+    }
+  };
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  // Mouse wheel zooms into the point under the cursor; the canvas takes
+  // the scroll so the page doesn't jump.
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = toCanvas(e);
+    matrixZoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
+  }, { passive: false });
+  // Double-click (mouse) resets, same as double-tap.
+  cv.addEventListener('dblclick', () => matrixResetZoom());
 }
 
 // ---------- interactive angle: pick two words, see the angle between them ----------

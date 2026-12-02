@@ -76,9 +76,9 @@
   <p>Here is what the embedding table <b>actually</b> looks like: a matrix. Rows are the vocabulary, columns are the embedding dimension.</p>
   <div class="shape-label" id="matrixShape">10,004 × 64</div>
   <div class="mlp-weights" id="matrixArith">Loading the table…</div>
-  <p>Below is the whole table as a heatmap. <b>Each row is one horizontal stripe of coloured cells, one cell per axis</b> — and each column is one axis, one feature, in the learned semantic space (Axis 1, Axis 2, and so on, labelled along the top). Every pixel is one real learned number (blue = positive, red = negative). Reading across one stripe gives that word's whole vector — one number per axis. The full table is 10,004 stripes, so each stripe here is a pixel tall; the raw table below zooms in on a few so you can see the stripes properly. Tap anywhere to read the exact number in that cell, and tap a stripe to highlight the full row and see the vector it forms. The table starts random and the numbers are learned: watch it change as the model trains below.</p>
+  <p>Below is the whole table as a heatmap. <b>Each row is one horizontal stripe of coloured cells, one cell per axis</b> — and each column is one axis, one feature, in the learned semantic space (Axis 1, Axis 2, and so on, labelled along the top). Every pixel is one real learned number (blue = positive, red = negative). Reading across one stripe gives that word's whole vector — one number per axis. The full table is 10,004 stripes, so each stripe here is a pixel tall; the raw table below zooms in on a few so you can see the stripes properly. Tap anywhere to read the exact number in that cell, and tap a stripe to highlight the full row and see the vector it forms. Pinch or scroll to zoom in and inspect single rows and cells; drag to move around when zoomed in; double-tap to zoom back out to the whole table. The table starts random and the numbers are learned: watch it change as the model trains below.</p>
   <canvas id="matrixCanvas" width="640" height="420"></canvas>
-  <div class="vec-status" id="matrixReadout">Tap the table to read a cell, or tap a row to see that word's vector.</div>
+  <div class="vec-status" id="matrixReadout">Tap the table to read a cell, or tap a row to see that word's vector. Pinch or scroll to zoom in; drag to move around when zoomed in.</div>
   <div class="matrix-detail" id="matrixDetail"></div>
 
   <h3>The raw table — in table order</h3>
@@ -92,10 +92,10 @@
   <canvas id="vecCanvas" width="640" height="90"></canvas>
   <div class="vec-readout" id="vecReadout"></div>
   <h3>Same words, as arrows — in 3D</h3>
-  <p>64 numbers are too many to draw, so real maths (PCA) squashes each word's vector down to 3 numbers for the plot. Each word is drawn as an <b>arrow from the centre</b> in three dimensions — because what matters is the <b>direction</b> it points. Similar words point in similar directions and sit near each other. <b>Drag the graph to turn it around</b> and look at the geometry from any side. The lines between arrows join words the geometry ties together — pairs whose vectors point nearly the same way. Compare this with the table above: the same words, scattered in the table, pointing together here. The table is unsorted; the geometry is where the meaning lives. <b>These are the live learner's vectors right now</b> — they started random, so the arrows start scattered, and they line up as it learns. Watch this graph change as you scroll down and it trains. Every arrow below is a real vector — nothing here is made up.</p>
+  <p>64 numbers are too many to draw, so real maths (PCA) squashes each word's vector down to 3 numbers for the plot. Each word is drawn as an <b>arrow from the centre</b> in three dimensions — because what matters is the <b>direction</b> it points. Similar words point in similar directions and sit near each other. <b>Drag the graph to turn it around</b> and look at the geometry from any side. Pinch or scroll to zoom in and out; double-tap to reset the zoom. The lines between arrows join words the geometry ties together — pairs whose vectors point nearly the same way. Compare this with the table above: the same words, scattered in the table, pointing together here. The table is unsorted; the geometry is where the meaning lives. <b>These are the live learner's vectors right now</b> — they started random, so the arrows start scattered, and they line up as it learns. Watch this graph change as you scroll down and it trains. Every arrow below is a real vector — nothing here is made up.</p>
   <canvas id="graph3dCanvas" width="640" height="420"></canvas>
   <div class="graph3d-bar">
-    <span class="vec-status" id="graph3dStatus">Drag the graph to turn it around.</span>
+    <span class="vec-status" id="graph3dStatus">Drag to turn · pinch or scroll to zoom · double-tap to reset.</span>
     <button id="graph3dReset" class="btn">Reset view</button>
   </div>
   <div class="cosine" id="cosineList"></div>
