@@ -1299,12 +1299,48 @@ function registerSW() {
   navigator.serviceWorker.addEventListener('controllerchange', showSwUpdate);
 }
 
+// ---------- slide-out sidebar (Main + experiment entries) ----------
+function initDrawer() {
+  const btn = $('menuBtn'), drawer = $('drawer'), scrim = $('drawerScrim');
+  if (!btn || !drawer || !scrim) return;
+  const open = () => {
+    drawer.classList.add('open');
+    scrim.hidden = false;
+    document.body.style.overflow = 'hidden';
+    btn.setAttribute('aria-expanded', 'true');
+  };
+  const close = () => {
+    drawer.classList.remove('open');
+    scrim.hidden = true;
+    document.body.style.overflow = '';
+    btn.setAttribute('aria-expanded', 'false');
+  };
+  btn.addEventListener('click', () => {
+    if (drawer.classList.contains('open')) close(); else open();
+  });
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  $('drawerMain').addEventListener('click', close);
+  const wireExp = (titleId, descId) => {
+    const t = $(titleId), d = $(descId);
+    if (!t || !d) return;
+    t.addEventListener('click', () => {
+      const expanded = t.getAttribute('aria-expanded') === 'true';
+      t.setAttribute('aria-expanded', String(!expanded));
+      d.hidden = expanded;
+    });
+  };
+  wireExp('exp1Title', 'exp1Desc');
+  wireExp('exp2Title', 'exp2Desc');
+}
+
 function init() {
   buildNodeSliders();
   buildAnglePickers();
   setup3d();
   setupMatrixTap();
   registerSW();
+  initDrawer();
   $('analogyBtn').addEventListener('click', toggleAnalogy);
   draw3d(); // draws the "waiting for the learner" message until training starts
   $('tokBtn').addEventListener('click', runTokenizerDemo);

@@ -7,7 +7,7 @@ body {
   line-height: 1.55;
 }
 header, main, footer { max-width: 720px; margin: 0 auto; padding: 0 16px; }
-header.hero { padding-top: 28px; }
+header.hero { padding-top: 68px; } /* clears the fixed menu button */
 h1 { margin: 0 0 6px; font-size: 1.9rem; letter-spacing: -0.5px; line-height: 1.15; }
 h2 { margin: 0 0 8px; font-size: 1.35rem; }
 h3 { margin: 18px 0 6px; font-size: 1.05rem; }
@@ -201,3 +201,46 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .sw-update[hidden] { display: none; }
 .sw-update .btn { margin-left: auto; }
 .install-note { color: #9ec5e8; font-size: 0.92rem; background: #141d2b; border: 1px solid #274a6b; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+
+/* --- Slide-out sidebar (Main + experiment entries) --- */
+.menu-btn {
+  position: fixed; top: 12px; left: 12px; z-index: 120;
+  width: 44px; height: 44px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  background: #171a21; border: 1px solid #262b36; border-radius: 10px; cursor: pointer;
+}
+.menu-btn span { display: block; width: 22px; height: 2px; background: #e8eaf0; border-radius: 2px; }
+.menu-btn:hover { border-color: #5b8def; }
+.drawer-scrim {
+  position: fixed; inset: 0; z-index: 105;
+  background: rgba(0, 0, 0, 0.55); border: 0; padding: 0; cursor: pointer;
+}
+.drawer-scrim[hidden] { display: none; }
+.drawer {
+  position: fixed; top: 0; left: 0; z-index: 110;
+  width: min(300px, 85vw); height: 100%;
+  background: #171a21; border-right: 1px solid #262b36;
+  padding: 72px 16px 16px; overflow-y: auto;
+  transform: translateX(-105%); transition: transform 0.25s ease;
+}
+.drawer.open { transform: translateX(0); }
+.drawer-title {
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  color: #7d8394; margin: 0 0 12px 2px;
+}
+.drawer-item {
+  display: block; width: 100%; text-align: left;
+  padding: 12px 14px; margin-bottom: 8px;
+  background: #10131a; border: 1px solid #333a48; border-radius: 10px;
+  color: #e8eaf0; font-size: 1rem; font-weight: 700; cursor: pointer;
+}
+.drawer-item:hover { border-color: #5b8def; color: #fff; }
+.drawer-exp-title::after { content: "\25B8"; float: right; color: #7d8394; font-weight: 400; }
+.drawer-exp-title[aria-expanded="true"]::after { content: "\25BE"; }
+.drawer-desc {
+  background: #10131a; border: 1px solid #262b36; border-radius: 10px;
+  padding: 10px 12px; margin: -2px 0 8px;
+  font-size: 0.9rem; color: #c6cbda; line-height: 1.55;
+}
+.drawer-desc[hidden] { display: none; }
+.drawer-desc p { margin: 0; }

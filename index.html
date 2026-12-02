@@ -12,6 +12,22 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<button id="menuBtn" class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+  <span></span><span></span><span></span>
+</button>
+<div class="drawer-scrim" id="drawerScrim" hidden></div>
+<nav class="drawer" id="drawer" aria-label="Sections and experiments">
+  <div class="drawer-title">AI Brain Tests</div>
+  <button class="drawer-item" id="drawerMain">Main</button>
+  <div class="drawer-exp">
+    <button class="drawer-item drawer-exp-title" id="exp1Title" aria-expanded="false" aria-controls="exp1Desc">Second-Layer Clustering</button>
+    <div class="drawer-desc" id="exp1Desc" hidden><p>A second layer built on top of the finished model. Group the 10,004 word vectors into clusters after training (k-means), then build an inverted index: to find a word's neighbors, check the cluster centers first and search only inside the best one or two clusters. About 15x fewer comparisons than searching all 10,000 words, no retraining, and the model itself doesn't change. It's approximate, so it can occasionally miss the true closest word. Coming later — not built yet.</p></div>
+  </div>
+  <div class="drawer-exp">
+    <button class="drawer-item drawer-exp-title" id="exp2Title" aria-expanded="false" aria-controls="exp2Desc">Codebook: 256 Centers</button>
+    <div class="drawer-desc" id="exp2Desc" hidden><p>Give the model a set number of cluster centers — 256 to start — and snap each word's vector to its nearest center while it trains. Similar words end up sharing a center, so the clustering is built into the model itself instead of added afterwards (vector quantization, VQ-VAE style). The model learns the groups as it learns the words. Coming later — not built yet.</p></div>
+  </div>
+</nav>
 <div class="sw-update" id="swUpdate" hidden>There's a new version of this app. <button id="swReload" class="btn">Reload to update</button></div>
 <header class="hero">
   <h1>How a real AI is made</h1>
