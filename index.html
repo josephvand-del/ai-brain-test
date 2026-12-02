@@ -20,6 +20,8 @@
   <div class="drawer-title">AI Brain Tests</div>
   <button class="drawer-item" id="drawerMain">Main</button>
   <button class="drawer-item" id="drawerTernary">−1, 0, 1 Matrix</button>
+  <button class="drawer-item" id="drawerPhysics">Physics Condensed</button>
+  <button class="drawer-item" id="drawerOpt">Optimizations</button>
   <div class="drawer-exp">
     <button class="drawer-item drawer-exp-title" id="exp1Title" aria-expanded="false" aria-controls="exp1Desc">Second-Layer Clustering</button>
     <div class="drawer-desc" id="exp1Desc" hidden><p>A second layer built on top of the finished model. Group the 10,004 word vectors into clusters after training (k-means), then build an inverted index: to find a word's neighbors, check the cluster centers first and search only inside the best one or two clusters. About 15x fewer comparisons than searching all 10,000 words, no retraining, and the model itself doesn't change. It's approximate, so it can occasionally miss the true closest word. Coming later — not built yet.</p></div>
@@ -44,7 +46,7 @@
     </div>
     <div class="model-row">
       <span class="dot" id="demoDot"></span>
-      <span id="demoBadge">Live learner — ready when you scroll</span>
+      <span id="demoBadge">Live learner — training since the page opened</span>
     </div>
     <div class="load-detail" id="loadDetail"></div>
   </div>
@@ -85,11 +87,11 @@
   <h3>The raw table — in table order</h3>
   <p>Below are real rows of the embedding table, in table order (by word ID) — the same stripes as the full table above, zoomed in so you can see them: each row is one horizontal stripe of 64 cells, one cell per axis. Look at it: similar words are scattered through it, and the numbers look arbitrary. That is the point — the table's order carries no meaning. The meaning is in the numbers, and in how they point.</p>
   <canvas id="rawCanvas" width="640" height="260"></canvas>
-  <div class="vec-status" id="rawStatus">The live learner has not started yet — scroll a little and it begins.</div>
+  <div class="vec-status" id="rawStatus">The live learner has not started yet — it begins when the page opens.</div>
   <h3>One word, up close</h3>
   <p>Tap a word to see its stripe from the table above, enlarged — the word's whole vector, one number per axis.</p>
   <div class="words" id="wordChips"></div>
-  <div class="vec-status" id="vecStatus">The live learner has not started yet — scroll a little and it begins.</div>
+  <div class="vec-status" id="vecStatus">The live learner has not started yet — it begins when the page opens.</div>
   <canvas id="vecCanvas" width="640" height="90"></canvas>
   <div class="vec-readout" id="vecReadout"></div>
   <h3>Same words, as arrows — in 3D</h3>
@@ -172,7 +174,7 @@
   <p>A model learns from <b>examples</b> — real sentences. The finished model below learned from <b id="dataStats">Simple Wikipedia</b>. The live learner here trains on a small slice of the same Wikipedia text, so you can watch the same process happen. A few of the sentences it is reading right now:</p>
   <div class="corpus-list" id="corpusList"></div>
   <p>As it trains, the sentences are fed in live, 16 windows at a time. Watch the newest batch go in:</p>
-  <div class="mlp-examples" id="trainExamples">No examples fed yet — keep scrolling and it starts learning.</div>
+  <div class="mlp-examples" id="trainExamples">No examples fed yet — training starts when the page opens.</div>
   <p class="math-note">This text is the <b>training data</b> — the only English it will ever see. At test time it never looks at this text again. It has to carry everything in its weights.</p>
 </section>
 
@@ -195,14 +197,14 @@
   <div class="step-num">Step 4 · Learning from being wrong</div>
   <h2>Learning from being wrong</h2>
   <p>Here is the whole trick of AI. After a wrong guess, the network <b>nudges every weight a little in the direction that would have made that guess better</b> — that is gradient descent, in plain words. One small nudge, one batch at a time. Below is the most recent nudge it actually made: the loss on a sample sentence before and after, and three of its weights before and after. The changes look tiny — that is the point. Thousands of tiny nudges add up to learning.</p>
-  <div class="mlp-weights" id="updateDisplay">No learning step has happened yet — keep scrolling.</div>
+  <div class="mlp-weights" id="updateDisplay">No learning step has happened yet.</div>
   <button id="stepOnceBtn" class="btn">Do one learning step by hand</button>
 </section>
 
 <section class="step" id="step4">
   <div class="step-num">Step 4 · Repeat</div>
   <h2>Repeat, round after round</h2>
-  <p>One nudge does almost nothing. But the network does it thousands of times — batch after batch, round after round — and the loss falls and the sentences get better. This section is training <b>right now</b>: it started by itself when you scrolled here, and it pauses when you scroll away. Watch the weights, the loss curve, and what it writes move while you watch.</p>
+  <p>One nudge does almost nothing. But the network does it thousands of times — batch after batch, round after round — and the loss falls and the sentences get better. This section is training <b>right now</b>: it started by itself when the page opened, and it pauses when you scroll away. Watch the weights, the loss curve, and what it writes move while you watch.</p>
   <div class="train-controls">
     <button id="trainBtn" class="btn primary">Start training</button>
     <button id="resetBtn" class="btn">Reset weights</button>
@@ -214,7 +216,7 @@
   <div class="loss-note">Loss = how wrong it was, averaged over a batch. Lower is better. It should fall from about 4.2 toward 1 or below.</div>
   <h3>What the learner says now</h3>
   <p>Same starting words every time — watch its sentence get less nonsense as it trains:</p>
-  <div class="mlp-weights" id="demoGen">It has not written anything yet — keep scrolling.</div>
+  <div class="mlp-weights" id="demoGen">It has not written anything yet.</div>
 </section>
 
 <section class="step" id="step4Works">
@@ -329,6 +331,17 @@
   <div class="vec-readout" id="tVecReadout"></div>
 </section>
 
+<!-- LIVE TERNARY LEARNER -->
+<section class="step" id="tLive">
+  <div class="step-num">Live — watch it learn, in −1, 0, 1</div>
+  <h2>The live learner, rounded</h2>
+  <p>The main page has a fresh copy of the model training live from the moment the page opens. Here is <b>the same learner</b> — the very same weights, still training — with every number rounded to <b>−1, 0, or +1</b> so you can see what the ternary version of a learning model looks like while it learns. It keeps training while you are on this tab. Rounding rule: 0.5 or above becomes +1, −0.5 or below becomes −1, everything between becomes 0.</p>
+  <div class="vec-status" id="tLiveStatus">Waiting for the live learner…</div>
+  <canvas id="tLiveCanvas" width="640" height="260"></canvas>
+  <div class="mlp-weights" id="tLiveStats">The live learner has not started yet.</div>
+  <p class="math-note">This is the live learner's real embedding table, rounded — the first 24 words × 64 numbers, same three colours as the table above (orange = +1, dark = 0, blue = −1). It changes as the learner trains: watch the colours settle as the weights move away from random. The rounding is done live for display only; the learner underneath still trains on its decimal weights.</p>
+</section>
+
 <!-- 3D GRAPH -->
 <section class="step" id="tGraph">
   <div class="step-num">The geometry, rebuilt</div>
@@ -406,6 +419,219 @@
     <button id="tChatSend" class="btn primary" disabled>Send</button>
   </div>
   <div class="chat-status" id="tChatStatus">Waiting for the ternary weights to load…</div>
+</section>
+</main>
+
+<main id="physicsView" hidden>
+<header class="hero">
+  <h1>Physics Condensed</h1>
+  <p class="sub">The next model: same idea as the small one on the main page, but ~50 million weights instead of 658 thousand — and trained on physics only, nothing else. It is <b>not trained yet</b>. This tab is the plan, the measured corpus, and the real tokenizer — built ready for the trained weights to be uploaded.</p>
+  <div class="model-card" id="pModelCard">
+    <div class="model-row">
+      <span class="dot" id="pCorpusDot"></span>
+      <span id="pCorpusBadge">Corpus — loading…</span>
+    </div>
+    <div class="model-row">
+      <span class="dot" id="pWeightsDot"></span>
+      <span id="pWeightsBadge">Trained weights — not uploaded yet</span>
+    </div>
+    <div class="load-detail" id="pLoadDetail"></div>
+  </div>
+  <p class="honest">Honest note: there is no physics model here yet — no weights, no answers. What is real on this tab: the corpus was actually collected and counted (112,631,995 tokens), the tokenizer was actually trained on it and really splits your sentences below, and the training plan is costed from those measured counts. The ask box at the bottom stays honest about having nothing to answer with until the weights land.</p>
+</header>
+
+<!-- WHY NARROWING -->
+<section class="step" id="pWhy">
+  <div class="step-num">Why narrow it down</div>
+  <h2>At 50 million weights, capacity is precious</h2>
+  <p>The first model on this site tried to learn <b>all of science</b> — and at 10 million words it was spread too thin to say anything coherent. The rule that came out of that: <b>narrow the focus until the model can be coherent</b>. Science was too broad. Physics is the cut: every one of the 50 million weights learns physics, instead of a little bit of everything. If physics still turns out too broad, we narrow again — astronomy only, or mechanics only — rather than widening back out.</p>
+  <p>This is not a new idea. Two earlier models proved the two sides of it:</p>
+  <p><b>SciBERT (2019, Allen Institute)</b> — 110 million weights, trained on science papers only. It beat the general-purpose BERT on science tasks, because its whole capacity was spent on one domain. Narrowing works.</p>
+  <p><b>Galactica (Meta, 2022)</b> — 120 billion weights, trained on science papers and textbooks. It wrote fluent science — and invented fake citations to papers that never existed. The demo was pulled after about 3 days. Narrowing does not fix honesty: a model that sounds like physics can still make physics up. That is the caution for this one too — when it is trained, its answers are never to be taken as verified facts.</p>
+</section>
+
+<!-- THE MODEL -->
+<section class="step" id="pModel">
+  <div class="step-num">The model</div>
+  <h2>50,412,544 weights — counted, not estimated</h2>
+  <p>A transformer, nanoGPT-style: 12 layers, each word as 512 numbers, 8 attention heads, a vocabulary of 24,576 pieces, and a context of 1,024 tokens. The count below is exact arithmetic — every row adds up to the total.</p>
+  <div class="share-bar" id="pParamBar" role="img" aria-label="Parameter share: embedding table 25.0%, 12 transformer layers 75.0%, final LayerNorm less than 0.1%">
+    <div class="share-seg seg-emb" style="width:24.96%">Embedding · 25.0%</div>
+    <div class="share-seg seg-layers" style="width:75.04%">12 layers · 75.0%</div>
+  </div>
+  <div class="share-legend">Final LayerNorm: 1,024 weights — 0.002% of the total, too small to see on the bar.</div>
+  <table class="sim-table">
+    <tr><th>Part</th><th>Shape</th><th>Weights</th></tr>
+    <tr><th>Token embedding (tied — also the output layer)</th><td>24,576 × 512</td><td>12,582,912</td></tr>
+    <tr><th>Per layer — LayerNorms ×2</th><td>2 × (512 + 512)</td><td>2,048</td></tr>
+    <tr><th>Per layer — attention QKV</th><td>512 × 1,536 + 1,536</td><td>787,968</td></tr>
+    <tr><th>Per layer — attention out</th><td>512 × 512 + 512</td><td>262,656</td></tr>
+    <tr><th>Per layer — MLP up</th><td>512 × 2,048 + 2,048</td><td>1,050,624</td></tr>
+    <tr><th>Per layer — MLP down</th><td>2,048 × 512 + 512</td><td>1,049,088</td></tr>
+    <tr><th>Per layer total</th><td></td><td><b>3,152,384</b></td></tr>
+    <tr><th>12 layers</th><td>12 × 3,152,384</td><td><b>37,828,608</b></td></tr>
+    <tr><th>Final LayerNorm</th><td>2 × 512</td><td>1,024</td></tr>
+    <tr><th>Total</th><td></td><td><b>50,412,544</b></td></tr>
+  </table>
+  <p class="math-note">Why 50 million and not 100 million: the corpus is only ~113 million tokens, and 100 million weights would be starved for data — double the compute and double the download for nothing to learn from. A smaller 30,731,520-weight version (12 layers, 384 wide) is specced as a fallback if this one underfits the data. The embedding table is tied — the same numbers serve as the input table and the output layer — which saves 12.6 million weights. Positions come from RoPE (rotation), not a learned position table.</p>
+</section>
+
+<!-- HOW THE MATRIX LOOKS DIFFERENT -->
+<section class="step" id="pMatrix">
+  <div class="step-num">How the matrix looks different</div>
+  <h2>Same idea, bigger tables — and new ones the RNN never had</h2>
+  <p>The main page's model has one big table: the embedding table, 10,004 whole words × 64 numbers. This one has a bigger embedding table — and a whole set of new matrices, one set per layer, that the RNN never had at all.</p>
+  <div class="shape-diagram">
+    <div class="shape-box"><span>Embedding table</span><b>24,576 × 512</b><span>12,582,912 numbers · BPE pieces, not whole words</span></div>
+    <div class="shape-box"><span>Attention Q / K / V (per layer)</span><b>512 × 512 each</b><span>8 heads · 12 layers</span></div>
+    <div class="shape-box"><span>Attention out (per layer)</span><b>512 × 512</b><span>mixes the heads back together</span></div>
+    <div class="shape-box"><span>MLP up (per layer)</span><b>512 → 2,048</b><span>1,050,624 numbers</span></div>
+    <div class="shape-box"><span>MLP down (per layer)</span><b>2,048 → 512</b><span>1,049,088 numbers</span></div>
+  </div>
+  <p>The embedding table itself is different in kind: the old one held <b>whole words</b> (10,004 × 64); this one holds <b>BPE pieces</b> (24,576 × 512). A piece can be a whole common word ("quantum"), a word part ("thermo"), or a single letter — the tokenizer below shows you. And where the ternary tab's table had only three values (−1, 0, +1), this one is full decimals again — but organised as a transformer: attention matrices that let words look at each other, and MLP matrices that do the per-word thinking, repeated 12 times.</p>
+  <p class="math-note">These are shape diagrams — labelled sizes, not drawings of real numbers. There are no trained weights yet to draw, and none are faked here. The heatmaps and 3D graphs from the main page will appear on this tab once the weights exist.</p>
+</section>
+
+<!-- HOW IT'S LEARNING -->
+<section class="step" id="pLearn">
+  <div class="step-num">How it's learning</div>
+  <h2>Next-token prediction, on physics text</h2>
+  <p>The job is the same as the small model: read physics text and guess the next piece, over and over. The difference is <b>attention</b>. The small RNN carries one hidden state forward word by word, and old words fade. A transformer lets each word look back at the words that matter for it. Take this sentence:</p>
+  <p>“The electron <b>orbits</b> the nucleus because of the electric force.”</p>
+  <p>When the model is working on “orbits”, attention lets it look back at “electron” (what is orbiting) and “nucleus” (what it orbits around) — not just at the word right before it. That looking-back is what the Q, K, and V matrices do: each word asks a question (Q), every earlier word answers how relevant it is (K), and the relevant ones send their information along (V).</p>
+  <p class="math-note">That sentence is an illustration of the idea, worked by hand — not measured attention weights. There is no trained model yet to measure them from, and no attention pattern on this page is presented as computed.</p>
+  <h3>The training it will go through</h3>
+  <p>One run, on Kaggle's free GPU — no card, no spend. The numbers below are updated from the measured corpus counts (the design spec estimated a smaller corpus, so the run is longer than first planned).</p>
+  <table class="sim-table">
+    <tr><th>Training</th><th>Value</th></tr>
+    <tr><th>Corpus (measured)</th><td>112,631,995 tokens</td></tr>
+    <tr><th>Epochs</th><td>4 (up to 4 repeats costs ~nothing; past 4, returns decay to zero)</td></tr>
+    <tr><th>Tokens seen</th><td>~450 million (112,494,783 train tokens × 4 epochs)</td></tr>
+    <tr><th>Batch</th><td>0.5 million tokens per step → ~900 steps</td></tr>
+    <tr><th>Optimizer</th><td>AdamW, β=(0.9, 0.95), weight decay 0.1 on matrices only</td></tr>
+    <tr><th>Learning rate</th><td>Warmup 40 steps, then cosine decay, peak 1e-3 → 1e-4</td></tr>
+    <tr><th>Precision / clipping</th><td>bf16 (fp16 on the T4), gradient clip 1.0</td></tr>
+    <tr><th>Compute (estimate)</th><td>~1.36×10¹⁷ FLOPs</td></tr>
+    <tr><th>Where / how long (estimate)</th><td>Kaggle, free T4 — ~4.8 hours in one session</td></tr>
+  </table>
+  <h3>The loss curve — empty until the run happens</h3>
+  <canvas id="pLossCanvas" width="640" height="180"></canvas>
+  <div class="loss-note">Validation loss on the 63 held-out physics articles, once per 100 steps — filled with real numbers after training, not before.</div>
+  <h3>What it will and won't do</h3>
+  <p>It should write fluent physics sentences and define common terms (force, energy, entropy, photon, wave function) in its own words — those patterns repeat thousands of times in the corpus. It will sometimes get specifics wrong: numbers, constants, dates, and multi-step derivations. It will not reliably answer multi-step problems — it has no calculator, no working memory beyond its 1,024-token context, and no instruction tuning, so it continues text rather than answering questions. Prompting it in question-and-answer form helps; a small fine-tune on physics Q&amp;A pairs would help more, and that is a separate job for later.</p>
+</section>
+
+<!-- THE CORPUS -->
+<section class="step" id="pCorpus">
+  <div class="step-num">The corpus — measured, not estimated</div>
+  <h2>112,631,995 tokens, counted from the real text</h2>
+  <p>The design estimated ~68 million tokens. The real build came in bigger — mostly because astronomy came in much bigger than estimated (56.9 million tokens vs ~15 million estimated) and is now about half the corpus (50.5%). Physics itself measured 27.2 million tokens; mathematics 26.5 million; the four OpenStax textbooks 2.1 million.</p>
+  <div class="mlp-weights" id="pCorpusStats">Loading the corpus counts…</div>
+  <p class="math-note">Sources: Wikipedia (physics, astronomy, mathematics articles, cleaned of references, tables, and infoboxes) plus OpenStax University Physics volumes 1–3 and Astronomy 2e (CC-BY, free to use). The Feynman Lectures are not freely licensed and are not in the corpus. Token counts are from the real BPE tokenizer below, not a words×1.3 estimate.</p>
+</section>
+
+<!-- THE TOKENIZER -->
+<section class="step" id="pTok">
+  <div class="step-num">The tokenizer — try it, it's real</div>
+  <h2>Pieces, not words</h2>
+  <p>The small model on the main page reads whole words. This one reads <b>pieces</b> — byte-level BPE, vocabulary 24,576, trained on a sample of this very corpus. Common physics words survive whole ("quantum"); rare words get split into pieces the model has seen before. Type a physics sentence and see it split live by the real tokenizer file (tokenizer.json, 1.7 MB, loaded in your browser). The ␣ mark is a space.</p>
+  <div class="input-row">
+    <input id="pTokInput" type="text" value="The photon has energy" placeholder="Type a physics sentence…">
+    <button id="pTokBtn" class="btn" disabled>Split it</button>
+  </div>
+  <div class="tok-status" id="pTokStatus">Waiting for the tokenizer to load…</div>
+  <div class="tokens" id="pTokenChips"></div>
+  <div class="examples" id="pTokExamples"></div>
+</section>
+
+<!-- ASK IT -->
+<section class="step chat" id="pChat">
+  <div class="step-num">Ask it</div>
+  <h2>Ask the physics model</h2>
+  <p>This box is here so it is ready when the weights land. Right now it has no trained weights behind it, so it cannot answer anything — and it says so instead of faking an answer.</p>
+  <div class="input-row">
+    <input id="pAskInput" type="text" placeholder="Ask a physics question…">
+    <button id="pAskBtn" class="btn primary">Ask</button>
+  </div>
+  <div class="chat-status" id="pAskStatus">No trained weights yet — this box becomes live when the model is trained and uploaded.</div>
+  <div class="chat-log" id="pAskOut"></div>
+</section>
+</main>
+
+<main id="optView" hidden>
+<header class="hero">
+  <h1>Optimizations</h1>
+  <p class="sub">We took the training recipe the big companies use — better initialisation, a warmup-and-cosine learning-rate schedule, AdamW, gradient clipping, RMSNorm — and ported it to our tiny 658,516-weight model. It made the model worse. This page is the honest record of that: the numbers, the chart, and what each change did.</p>
+  <div class="model-card">
+    <div class="model-row"><span class="dot ready"></span><span>The verdict: the big-company recipe made our tiny model worse. The baseline stays. No optimized weights ship.</span></div>
+    <div class="load-detail">Every optimized run lost to the baseline on validation loss, and the retry at a higher learning rate diverged outright. The follow-up is single-variable tests — listed at the bottom, not done yet.</div>
+  </div>
+</header>
+
+<!-- THE CHART -->
+<section class="step" id="optChartSec">
+  <div class="step-num">The result</div>
+  <h2>One chart, four runs, no hiding</h2>
+  <p>Validation loss — how wrong the model is on text it never trained on. Lower is better. All four curves are the same measurement: full-softmax validation loss on 256 tokens, at the end of each epoch. Same corpus, same data order, same 3 epochs (15,210 steps) for every run.</p>
+  <canvas id="optChart" width="640" height="260"></canvas>
+  <div class="vec-status" id="optStatus">Loading the four training records…</div>
+  <div class="mlp-weights" id="optTable">Loading the epoch-end numbers…</div>
+  <p class="math-note">Two more facts that rule out "it's just a validation artifact": the sampled training loss was also worse (baseline 0.69 at step 10,000 vs ~1.24 for Run A — the optimized runs genuinely learned less), and the gap grows with epochs in Run A and the retry while the learning rate decays — they are not just slow, they are going the wrong way.</p>
+</section>
+
+<!-- PER-CHANGE SECTIONS -->
+<section class="step" id="optClip">
+  <div class="step-num">Change 1 · Gradient clipping (norm 1.0)</div>
+  <h2>Clip the gradient when it gets too big</h2>
+  <p><b>What changed:</b> after each batch, if the whole gradient's size (its norm) is above 1.0, scale it down to 1.0. The baseline had no clipping at all — only a per-number clamp of ±5 inside the optimizer.</p>
+  <p><b>Why the big companies do it:</b> one bad batch can produce a huge gradient and throw the weights far off course in a single step. Clipping caps the damage — cheap insurance against a training run blowing up.</p>
+  <p><b>Measured impact:</b> it never hurt. <span id="optClipNote">Clipping fired 26 times in Run A and 188 times in Run B, out of 15,210 steps each.</span> In Run B it was load-bearing: RMSNorm produces occasional gradient spikes up to 10× normal size, and clipping capped them. Verdict: <b>keep as insurance</b> — it is not the cause of the loss, and it costs nothing.</p>
+</section>
+
+<section class="step" id="optInit">
+  <div class="step-num">Change 2 · Initialisation (Xavier + orthogonal)</div>
+  <h2>Start the weights the careful way</h2>
+  <p><b>What changed:</b> the baseline started every matrix from a uniform random range of ±0.125 (standard deviation 0.072). The optimized runs used Xavier initialisation — a Gaussian with standard deviation 0.125 — for the embedding and input matrices, and an orthogonal matrix (rows at right angles to each other, each of length 1) for the hidden-to-hidden matrix.</p>
+  <p><b>Why the big companies do it:</b> if the starting weights are too big or too small, the signal shrinks or explodes as it passes through the layers. Xavier and orthogonal starts keep the signal's size steady from layer to layer, so training starts on stable ground. The starts were verified: embedding standard deviation 0.1249, hidden matrix orthogonality off-diagonal at most 3.26×10⁻⁷, and a signal passed through it came out the same size (ratio 1.0000).</p>
+  <p><b>Measured impact:</b> cannot be separated from the rest of the bundle — the package was tested as a whole, and the whole lost. The starting loss was sane (9.25 for Run A, 9.45 for Run B, vs 9.21 for a model that guesses uniformly — the near-uniform sanity check passed), so the init itself was not broken. It stays a secondary suspect, behind the optimizer.</p>
+</section>
+
+<section class="step" id="optLr">
+  <div class="step-num">Change 3 · Learning-rate schedule (warmup + cosine)</div>
+  <h2>Warm up, then coast down</h2>
+  <p><b>What changed:</b> the baseline used a flat learning rate of 0.005 decaying linearly to 0.0005. The optimized runs warmed up over the first 2% of steps, then followed a cosine curve from a peak of 1e-3 down to 1e-4. The retry used the same shape with a peak of 2e-3.</p>
+  <p><b>Why the big companies do it:</b> starting at full learning rate on random weights is unstable — warmup lets the model settle first. Cosine decay then lowers the rate smoothly, so the model takes smaller and smaller steps as it converges instead of bouncing around the answer.</p>
+  <p><b>Measured impact:</b> the schedule is not the rescue, and "the learning rate was too low" is not the explanation. Run A at peak 1e-3 ended epoch 2 at 5.488; the same package at peak 2e-3 ended epoch 2 at 7.326 and diverged to 8.070 by epoch 3. Higher made it worse, not better — which points at the optimizer and init side, not the schedule.</p>
+</section>
+
+<section class="step" id="optAdamw">
+  <div class="step-num">Change 4 · AdamW (β₂ = 0.95, weight decay 0.02)</div>
+  <h2>A different optimizer — the prime suspect</h2>
+  <p><b>What changed:</b> the baseline used Adam with β=(0.9, 0.999) and no weight decay. The optimized runs used AdamW with β=(0.9, 0.95) and weight decay 0.02 applied to matrices only (biases and norm gains excluded, the standard nanoGPT rule).</p>
+  <p><b>Why the big companies do it:</b> AdamW separates weight decay from the adaptive step size, so the decay regularises the model without being distorted by the per-weight scaling. β₂=0.95 is the modern default — it reacts faster to recent gradients than 0.999.</p>
+  <p><b>Measured impact — hypothesis, not proven:</b> this is the prime suspect for the regression. Our training uses a sampled softmax: each target word is scored against only 64 sampled alternatives instead of all 10,004, so a sampled negative's gradient is scaled up ~156× — the gradients are extremely high-variance, and embedding rows are updated sparsely. β₂=0.999 (baseline) averages the second moment over ~1,000 steps and smooths that noise out; β₂=0.95 reacts over ~20 steps, so the per-weight step sizes chase single noisy batches. Weight decay (0.02) and the larger init are secondary suspects. This needs a single-variable test to confirm — see the bottom of this page.</p>
+</section>
+
+<section class="step" id="optRms">
+  <div class="step-num">Change 5 · RMSNorm</div>
+  <h2>Normalise the activations — the one piece that helped</h2>
+  <p><b>What changed:</b> Run B added RMSNorm before the activation in each step (pre-activation, with a learnable gain starting at 1), on top of the whole Run A package. Runs A and the retry had no normalisation.</p>
+  <p><b>Why the big companies do it:</b> normalising the activations keeps their size steady as they pass through the network, which stabilises training — especially in deep models where unnormalised signals drift. At small scale the research says to expect stability, not a loss drop.</p>
+  <p><b>Measured impact:</b> it helped relative to Run A, but not enough. Run B beat Run A at every epoch end (5.054 vs 5.216; 5.262 vs 5.488; 5.390 vs 5.686) and, unlike A, its validation loss stayed roughly flat instead of climbing — the most stable run of the three. But B is still ~0.45 nats worse than the baseline at epoch 2 (5.262 vs 4.814), so RMSNorm does not rescue the package. Two checks that the implementation itself is sound: the gain did learn (final values from 0.284 to 2.152, mean 1.254 — not a no-op), and a gradient check against numerical differentiation passed with a maximum relative error of 7.1×10⁻³ over 9,100 weights.</p>
+</section>
+
+<!-- CONCLUSION -->
+<section class="step" id="optNext">
+  <div class="step-num">Conclusion</div>
+  <h2>What stays, and what comes next</h2>
+  <p><b>The baseline stays.</b> The shipped weights are the original run's epoch 2 (validation loss 4.814 on the 256-token series; 4.45 on the 128-token mid-run checks). None of the optimized weights ship — not A, not the retry, not B.</p>
+  <p><b>Gradient clipping stays as an idea</b> — free insurance that fired 26× in A and 188× in B with no downside. It only earns its place inside a package that otherwise works, which this one does not.</p>
+  <p><b>Do not re-run the bundle.</b> The follow-up, if it happens, is four single-variable runs — one change at a time, each about 13 minutes — so the damage can be attributed instead of guessed at:</p>
+  <p>1. Baseline + clipping only — isolates whether clipping alone is neutral.<br>
+  2. Baseline + AdamW β₂=0.95 only — tests the prime suspect.<br>
+  3. Baseline + cosine schedule at peak 5e-3 (the baseline's own peak) — tests the schedule without the learning-rate cut.<br>
+  4. Baseline + RMSNorm only — tests the one piece that showed a real (if small) benefit.</p>
+  <p class="math-note">These four runs are NOT done yet — they are listed here as the plan, not claimed as results.</p>
 </section>
 </main>
 

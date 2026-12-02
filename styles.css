@@ -245,6 +245,22 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .drawer-desc[hidden] { display: none; }
 .drawer-desc p { margin: 0; }
 
+/* --- Physics Condensed (v4.6): parameter-share bar + shape diagrams --- */
+.share-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin: 12px 0 6px; border: 1px solid #262b36; }
+.share-seg { display: flex; align-items: center; justify-content: center; font-size: 0.82rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; }
+.seg-emb { background: #2f6fed; }
+.seg-layers { background: #3f7a4e; }
+.share-legend { font-size: 0.85rem; color: #9aa0b0; margin-bottom: 10px; }
+.shape-diagram { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.shape-box { background: #10131a; border: 1px solid #262b36; border-radius: 10px; padding: 10px 12px; }
+.shape-box span { display: block; font-size: 0.8rem; color: #7d8394; text-transform: uppercase; letter-spacing: 0.5px; }
+.shape-box b { display: block; font-size: 1.25rem; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.shape-box span:last-child { font-size: 0.85rem; color: #9aa0b0; text-transform: none; letter-spacing: 0; }
+@media (max-width: 560px) {
+  .shape-diagram { grid-template-columns: 1fr; }
+  .share-seg { font-size: 0.72rem; }
+}
+
 /* --- Ternary (-1, 0, 1) experiment --- */
 .t-rule { display: grid; gap: 6px; margin: 10px 0; }
 .t-rule > div { background: var(--hatch-widget-surface-muted, #171b25); border: 1px solid #232a36; border-radius: 8px; padding: 8px 10px; }

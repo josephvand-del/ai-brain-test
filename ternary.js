@@ -141,7 +141,7 @@ function decodeTernaryModel(j) {
 }
 
 // ---------- loading ----------
-export async function initTernary() {
+export async function initTernary(getLiveDemo) {
   if (T_READY) return;
   try {
     const res = await fetch('vocab.json');
@@ -187,6 +187,69 @@ export async function initTernary() {
     const res = await fetch('ternary-train-loss.json');
     if (res.ok) { T_TRAIN_REC = await res.json(); renderTPreStats(); }
   } catch (e) { /* optional */ }
+  // The live demo runs even if the shipped ternary weights failed to load:
+  // it shows the main tab's live learner, not the shipped weights.
+  startTLiveDemo(getLiveDemo);
+}
+
+// ---------- live ternary learner: the main tab's learner, rounded ----------
+// Same learner, same weights, still training — every number rounded to
+// -1, 0, or +1 for display only. The learner underneath keeps its decimals.
+let T_LIVE_GETTER = null;
+let T_LIVE_TIMER = null;
+const T_LIVE_WORDS = 24; // first 24 words x 64 numbers
+function ternaryRound(v) { return v >= 0.5 ? 1 : v <= -0.5 ? -1 : 0; }
+
+function startTLiveDemo(getLiveDemo) {
+  T_LIVE_GETTER = typeof getLiveDemo === 'function' ? getLiveDemo : null;
+  if (T_LIVE_TIMER) return;
+  renderTLive();
+  T_LIVE_TIMER = setInterval(renderTLive, 500);
+}
+
+function renderTLive() {
+  const cv = $('tLiveCanvas'), statusEl = $('tLiveStatus'), statsEl = $('tLiveStats');
+  if (!cv || !statusEl || !statsEl) return;
+  if ($('ternaryView').hidden) return; // only draw while this tab is showing
+  const demo = T_LIVE_GETTER ? T_LIVE_GETTER() : null;
+  if (!demo || !demo.rnn) {
+    statusEl.textContent = 'The live learner has not started yet — it begins when the page opens.';
+    return;
+  }
+  const We = demo.rnn.params.We;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  // Offscreen: one pixel per weight (64 wide x 24 tall), then scaled up.
+  const off = document.createElement('canvas');
+  off.width = R.E; off.height = T_LIVE_WORDS;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(R.E, T_LIVE_WORDS);
+  let zeros = 0, ones = 0;
+  const total = R.E * T_LIVE_WORDS;
+  for (let r = 0; r < T_LIVE_WORDS; r++) {
+    for (let c = 0; c < R.E; c++) {
+      const v = ternaryRound(We[r * R.E + c]);
+      if (v === 0) zeros++;
+      else if (v === 1) ones++;
+      const o = (r * R.E + c) * 4;
+      if (v === 1) { img.data[o] = 255; img.data[o + 1] = 179; img.data[o + 2] = 123; img.data[o + 3] = 255; }
+      else if (v === -1) { img.data[o] = 47; img.data[o + 1] = 111; img.data[o + 2] = 237; img.data[o + 3] = 255; }
+      else { img.data[o] = 35; img.data[o + 1] = 42; img.data[o + 2] = 54; img.data[o + 3] = 255; }
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(off, 0, 0, W, H);
+  const avg = demo.lossHist.length
+    ? demo.lossHist.slice(-20).reduce((a, c) => a + c, 0) / Math.min(20, demo.lossHist.length)
+    : null;
+  const wordList = TVOCAB ? TVOCAB.slice(0, T_LIVE_WORDS).join(', ') : 'the first 24 words in vocabulary order';
+  statusEl.textContent = 'Live — step ' + demo.steps + (demo.running ? ' (training now)' : ' (paused — resume it with the Start training button on the main tab)') +
+    ' · first ' + T_LIVE_WORDS + ' words × 64 numbers, rounded to −1, 0, +1.';
+  statsEl.innerHTML = 'Rows, top to bottom: ' + esc(wordList) + '.<br>' +
+    'Rounded just now: <b>' + (zeros / total * 100).toFixed(1) + '% zeros</b> (skipped) · ' +
+    (ones / total * 100).toFixed(1) + '% +1 · ' + ((total - zeros - ones) / total * 100).toFixed(1) + '% −1 · ' +
+    'recent loss (sampled): <b>' + (avg === null ? '—' : fmt(avg, 3)) + '</b> · step ' + demo.steps + '.';
 }
 
 function renderAllTernary() {
@@ -880,7 +943,11 @@ function renderTPreStats() {
     '<div class="row"><span>Validation loss (true loss, unseen text)</span><b>' + fmt(T.valLoss, 2) + ' (float model: 4.45)</b></div>' +
     '<div class="row"><span>Perplexity (lower is better)</span><b>~' + Math.round(T.ppl) + ' (float model: ~86)</b></div>';
   if (T_TRAIN_REC && T_TRAIN_REC.valHist && T_TRAIN_REC.valHist.length) {
-    const vh = T_TRAIN_REC.valHist.filter((v) => v.step <= 10140);
+    // Step 10140 appears twice in the record (6.45, then 6.42 at the
+    // resume point) — show each step once, keeping the last value.
+    const byStep = new Map();
+    T_TRAIN_REC.valHist.filter((v) => v.step <= 10140).forEach((v) => byStep.set(v.step, v));
+    const vh = [...byStep.values()];
     html += '<div style="color:#9aa0b0;font-size:0.85rem;margin-top:6px">Validation loss during fine-tuning: ' +
       vh.map((v) => 'step ' + v.step + ': ' + fmt(v.valLoss, 2)).join(' · ') + '.</div>' +
       '<div style="color:#9aa0b0;font-size:0.85rem;margin-top:6px">A third epoch was tried at a lower learning rate and made it worse (validation loss above 8) — so the weights on this page are from epoch 2.</div>';

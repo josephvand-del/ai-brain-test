@@ -1,0 +1,67 @@
+{
+  "sources": {
+    "physics": {
+      "articles": 13656,
+      "words": 18840956,
+      "tokens": 27189359,
+      "train_tokens": 27052147,
+      "val_tokens": 137212,
+      "bytes_on_disk": 122991335,
+      "file": "physics.txt"
+    },
+    "astronomy": {
+      "articles": 16964,
+      "words": 33477252,
+      "tokens": 56885922,
+      "train_tokens": 56885922,
+      "val_tokens": 0,
+      "bytes_on_disk": 191069330,
+      "file": "astronomy.txt"
+    },
+    "mathematics": {
+      "articles": 15514,
+      "words": 16954298,
+      "tokens": 26504543,
+      "train_tokens": 26504543,
+      "val_tokens": 0,
+      "bytes_on_disk": 107406106,
+      "file": "mathematics.txt"
+    },
+    "openstax": {
+      "articles": 4,
+      "words": 1431009,
+      "tokens": 2052171,
+      "train_tokens": 2052171,
+      "val_tokens": 0,
+      "bytes_on_disk": 8170132,
+      "file": "openstax-clean.txt"
+    }
+  },
+  "totals": {
+    "articles": 46138,
+    "words": 70703515,
+    "tokens": 112631995,
+    "train_tokens": 112494783,
+    "val_tokens": 137212,
+    "bytes_on_disk": 429636903
+  },
+  "split": {
+    "train_bin": {
+      "tokens": 112494783,
+      "bytes": 224989566
+    },
+    "val_bin": {
+      "tokens": 137212,
+      "bytes": 274424,
+      "articles": 63,
+      "words": 98141,
+      "note": "whole held-out PHYSICS articles only, ~0.5% of physics words, selected deterministically by sha1 order"
+    },
+    "val_fraction_of_total_tokens": 0.0012182328831163826
+  },
+  "tokenizer": {
+    "file": "tokenizer.json",
+    "vocab_size": 24576,
+    "type": "byte-level BPE (HF tokenizers), trained on ~100 MB sample"
+  }
+}

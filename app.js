@@ -260,7 +260,7 @@ function draw3d() {
     ctx.fillStyle = '#9aa0b0';
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('The live learner has not started yet — scroll a little and it begins.', W / 2, H / 2);
+    ctx.fillText('The live learner has not started yet — it begins when the page opens.', W / 2, H / 2);
     return;
   }
   const pts = pcaCache.pts3, labels = pcaCache.labels;
@@ -509,7 +509,7 @@ function computeStep2() {
   }).join('');
   const gs = $('graph3dStatus');
   if (gs) gs.textContent = 'Live learner embeddings after ' + DEMO.steps + ' training steps (' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' words fed). ' +
-    (links.length ? links.length + ' connecting line' + (links.length === 1 ? '' : 's') + ' — pairs whose arrows point together.' : 'No connecting lines yet — the geometry has not formed. Keep scrolling and training.') +
+    (links.length ? links.length + ' connecting line' + (links.length === 1 ? '' : 's') + ' — pairs whose arrows point together.' : 'No connecting lines yet — the geometry has not formed. It forms as the learner trains.') +
     ' Drag to turn · pinch or scroll to zoom · double-tap to reset.';
   drawRawTable();
   renderAngle();
@@ -537,7 +537,7 @@ function buildWordChips() {
 function showVector(word) {
   pcaCache.word = word;
   document.querySelectorAll('#wordChips button').forEach((b) => b.classList.toggle('active', b.textContent === word));
-  if (!DEMO_READY || !DEMO) { $('vecStatus').textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  if (!DEMO_READY || !DEMO) { $('vecStatus').textContent = 'The live learner has not started yet — it begins when the page opens.'; return; }
   const id = wordToId.get(word);
   const row = Array.from(DEMO.rnn.params.We.slice(id * R.E, id * R.E + R.E));
   drawHeatmap($('vecCanvas'), row);
@@ -883,7 +883,7 @@ function buildAnglePickers() {
 function renderAngle() {
   const mathEl = $('angleMath');
   if (!mathEl) return;
-  if (!DEMO_READY || !DEMO) { mathEl.textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  if (!DEMO_READY || !DEMO) { mathEl.textContent = 'The live learner has not started yet — it begins when the page opens.'; return; }
   const wa = $('angleA').value, wb = $('angleB').value;
   const We = DEMO.rnn.params.We;
   const va = Array.from(We.slice(wordToId.get(wa) * R.E, wordToId.get(wa) * R.E + R.E));
@@ -951,7 +951,7 @@ function renderAnalogy() {
   if (!el) return;
   if (!VIEW3D.showAnalogy) { el.textContent = 'Turn the analogy on to see where it really lands.'; return; }
   const r = computeAnalogy();
-  if (!r) { el.textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  if (!r) { el.textContent = 'The live learner has not started yet — it begins when the page opens.'; return; }
   const verdict = r.cosToD > 0.5
     ? 'It lands close to queen — the model has learned the analogy.'
     : r.cosToD > 0.2
@@ -964,7 +964,7 @@ function renderAnalogy() {
 }
 function toggleAnalogy() {
   if (!DEMO_READY || !DEMO) {
-    $('analogyMath').textContent = 'The live learner has not started yet — scroll a little and it begins.';
+    $('analogyMath').textContent = 'The live learner has not started yet — it begins when the page opens.';
     return;
   }
   VIEW3D.showAnalogy = !VIEW3D.showAnalogy;
@@ -1143,7 +1143,7 @@ function initDemo(text) {
   };
   DEMO_READY = true;
   setDot('demoDot', 'ready');
-  setBadge('demoBadge', 'Live learner — ready, training as you scroll (' + stream.length.toLocaleString() + ' words of Wikipedia in its slice)');
+  setBadge('demoBadge', 'Live learner — training since the page opened (' + stream.length.toLocaleString() + ' words of Wikipedia in its slice)');
   // Show a few real sentences from its slice.
   $('corpusList').innerHTML = sents.slice(0, 8).map((s) => {
     const words = s.filter((id) => id !== 1 && id !== 2).map((id) => VOCAB[id]).join(' ');
@@ -1157,6 +1157,10 @@ function initDemo(text) {
   drawLoss();
   computeStep2();
   setupDemoObserver();
+  // Training-on-open (v4.6): the live learner starts when the page opens,
+  // not when the user scrolls to it. The observer below still pauses it
+  // when the user scrolls away from the training sections.
+  demoStart();
 }
 function demoSampleNeg(r) { return R.sampleNegTable(r, DEMO.negTable); }
 function demoTrainStepOnce() {
@@ -1240,6 +1244,9 @@ function setupDemoObserver() {
       else DEMO.visible.delete(entry.target.id);
     });
     if (DEMO.visible.size > 0) { if (!DEMO.userPaused && !DEMO.running) demoStart(); }
+    // Do not pause while the ternary tab is open: its live demo shows this
+    // same learner's weights rounded to -1/0/+1, so it must keep training.
+    else if (DEMO.running && !$('ternaryView').hidden) { /* keep training for the ternary live demo */ }
     else if (DEMO.running) demoPause();
   }, { threshold: 0.1 });
   ids.forEach((id) => { const el = $(id); if (el) obs.observe(el); });
@@ -1271,7 +1278,7 @@ function renderLossDisplay() {
 function renderUpdateDisplay() {
   const el = $('updateDisplay');
   const u = DEMO.lastUpdate;
-  if (!u) { el.textContent = 'No learning step has happened yet — keep scrolling.'; return; }
+  if (!u) { el.textContent = 'No learning step has happened yet.'; return; }
   el.innerHTML = 'Most recent nudge, after the words “' + esc(u.text.split(' ').slice(0, 8).join(' ')) + ' …”:' +
     '<div class="row"><span>Loss on the sample sentence, before → after</span><b>' + fmt(u.lossBefore, 3) + ' → ' + fmt(u.lossAfter, 3) + '</b></div>' +
     '<div class="row"><span>One weight in “the” (embedding), before → after</span><b>' + fmt(u.wBefore[0], 4) + ' → ' + fmt(u.wAfter[0], 4) + '</b></div>' +
@@ -1289,7 +1296,7 @@ function renderTrainStats() {
 function renderTrainExamples() {
   const el = $('trainExamples');
   if (!DEMO || !DEMO.lastBatch.length) {
-    el.textContent = 'No examples fed yet — keep scrolling and it starts learning.';
+    el.textContent = 'No examples fed yet — training starts when the page opens.';
     return;
   }
   const shown = DEMO.lastBatch.slice(0, 2).map((t) => '“' + esc(t.split(' ').slice(0, 10).join(' ')) + ' …”').join(' · ');
@@ -1510,23 +1517,40 @@ function registerSW() {
   navigator.serviceWorker.addEventListener('controllerchange', showSwUpdate);
 }
 
-// ---------- view switching: Main <-> ternary experiment ----------
+// ---------- view switching: Main <-> ternary / physics / optimizations ----------
+const VIEWS = ['main', 'ternary', 'physics', 'opt'];
 function showView(name) {
-  const main = $('mainView'), tern = $('ternaryView');
-  if (!main || !tern) return;
+  const views = { main: $('mainView'), ternary: $('ternaryView'), physics: $('physicsView'), opt: $('optView') };
+  if (!views.main || !views.ternary || !views.physics || !views.opt) return;
+  VIEWS.forEach((v) => { views[v].hidden = v !== name; });
+  window.scrollTo(0, 0);
   if (name === 'ternary') {
-    main.hidden = true; tern.hidden = false;
-    window.scrollTo(0, 0);
+    // The ternary tab's live demo shows the main tab's live learner, so
+    // make sure it is training (unless the user paused it by hand).
+    if (DEMO_READY && DEMO && !DEMO.userPaused && !DEMO.running) demoStart();
     if (!window.__ternaryLoaded) {
       window.__ternaryLoaded = true;
-      import('./ternary.js').then((m) => m.initTernary()).catch((e) => {
+      import('./ternary.js').then((m) => m.initTernary(() => DEMO)).catch((e) => {
         const el = $('tLoadDetail');
         if (el) el.textContent = 'The ternary experiment could not load: ' + e.message;
       });
     }
-  } else {
-    tern.hidden = true; main.hidden = false;
-    window.scrollTo(0, 0);
+  } else if (name === 'physics') {
+    if (!window.__physicsLoaded) {
+      window.__physicsLoaded = true;
+      import('./physics.js').then((m) => m.initPhysics()).catch((e) => {
+        const el = $('pLoadDetail');
+        if (el) el.textContent = 'The physics tab could not load: ' + e.message;
+      });
+    }
+  } else if (name === 'opt') {
+    if (!window.__optLoaded) {
+      window.__optLoaded = true;
+      import('./optimizations.js').then((m) => m.initOptimizations()).catch((e) => {
+        const el = $('optStatus');
+        if (el) el.textContent = 'The optimizations view could not load: ' + e.message;
+      });
+    }
   }
 }
 
@@ -1554,6 +1578,10 @@ function initDrawer() {
   $('drawerMain').addEventListener('click', () => { showView('main'); close(); });
   const dt = $('drawerTernary');
   if (dt) dt.addEventListener('click', () => { showView('ternary'); close(); });
+  const dp = $('drawerPhysics');
+  if (dp) dp.addEventListener('click', () => { showView('physics'); close(); });
+  const dOpt = $('drawerOpt');
+  if (dOpt) dOpt.addEventListener('click', () => { showView('opt'); close(); });
   const wireExp = (titleId, descId) => {
     const t = $(titleId), d = $(descId);
     if (!t || !d) return;

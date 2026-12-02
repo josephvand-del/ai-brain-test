@@ -136,6 +136,15 @@ the service worker keeps them on the device (see below).
 - `weights.b64` — the trained weights (fp16, base64)
 - `train-loss.json` — the real loss curve from the training run (loss +
   validation loss per epoch, corpus size, epochs)
+- `train-loss-opt-A.json`, `train-loss-opt-A-2e3.json`,
+  `train-loss-opt-B.json` — the real loss curves from the three
+  optimization runs (see the Optimizations view)
+- `physics.js`, `optimizations.js` — the Physics Condensed tab and the
+  Optimizations view (lazy-loaded when their sidebar tab opens)
+- `corpus-stats.json` — the measured physics-corpus counts (46,138
+  articles / 112,631,995 tokens)
+- `tokenizer.json` — the byte-level BPE tokenizer (vocab 24,576) trained
+  on the physics corpus; the Physics Condensed tab tokenizes live with it
 - `demo-slice.txt` — the small slice of Wikipedia text the live demo
   trains on (219 sentences, 2,773 words)
 - `manifest.json`, `sw.js`, `icon.svg` — the installable-app pieces
@@ -194,3 +203,22 @@ server to test install/offline behaviour.)
   angle/analogy/similarity on ternary vectors, and generation from the
   ternary weights. Weights ship as 2-bit-packed ternary values
   (weights-ternary.json, ~243 KB vs 1.7 MB float).
+- v4.6: new sidebar tab "Physics Condensed" — the next model in the
+  making, a ~50M-weight transformer (12 layers, d 512, 8 heads, BPE
+  vocab 24,576, context 1024) trained from scratch on physics only.
+  Not trained yet: the tab is the plan, the measured corpus
+  (46,138 articles / 112,631,995 tokens — astronomy came in much bigger
+  than estimated, ~50% of the corpus), the exact parameter arithmetic,
+  shape diagrams, and a live demo of the real BPE tokenizer
+  (tokenizer.json, verified identical to the Python tokenizer). The ask
+  box says plainly it has no trained weights yet, and the weights loader
+  handles the missing manifest gracefully. Also new: an "Optimizations"
+  view — a negative result, shown honestly (the big-company recipe of
+  Xavier/orthogonal init, warmup+cosine, AdamW β₂=0.95, clipping, and
+  RMSNorm made the tiny model worse; baseline stays, no optimized
+  weights ship; one chart of the four runs on the single consistent
+  256-token epoch-end validation series, plus one section per change).
+  Training-on-open: the main tab's live learner now starts when the page
+  opens, and the ternary tab shows the same live learner's weights
+  rounded to −1, 0, +1 while it trains. Small fix: the ternary training
+  record no longer lists step 10140 twice.
