@@ -20,6 +20,12 @@ function setDot(id, state) {
 }
 function setBadge(id, text) { const el = $(id); if (el) el.textContent = text; }
 
+// Version of the RUNNING code. Stamped into the footer on load (see init),
+// so a check can tell which code is actually executing: the service-worker
+// cache name alone cannot — v4.6.1's cache said v4.6.1 while the page ran
+// stale v4.6 code cached during the Pages deploy window.
+const APP_VERSION = 'v4.6.2';
+
 // ---------- state ----------
 let VOCAB = null, wordToId = null, V = 0;
 let PRE = null;          // finished model { params, V, E, H }
@@ -1127,7 +1133,7 @@ function initDemo(text) {
     negTable: R.buildNegTable(freq),
     rng: R.mulberry32(777),
     steps: 0, running: false, timer: null, lossHist: [],
-    userPaused: false, visible: new Set(), hadVisible: false, lastBatch: [], lastUpdate: null,
+    userPaused: false, lastBatch: [], lastUpdate: null,
     sample: null, birth: null,
   };
   // Fixed sample window for the loss/update displays.
@@ -1156,10 +1162,15 @@ function initDemo(text) {
   drawRnnDiagram();
   drawLoss();
   computeStep2();
-  setupDemoObserver();
-  // Training-on-open (v4.6): the live learner starts when the page opens,
-  // not when the user scrolls to it. The observer below still pauses it
-  // when the user scrolls away from the training sections.
+  // Training-on-open (v4.6): the live learner starts when the page opens.
+  // There is deliberately NO scroll-away observer any more (v4.6.2): the
+  // v4.6 observer paused the learner when its sections left the viewport,
+  // and v4.6.1's hadVisible guard only fixed the first callback — any later
+  // visible→hidden transition (a layout shift as async content loads above
+  // the training sections, with no scrolling and no clicks) still called
+  // demoPause() and froze the learner at step 0 or 3. The ternary tab also
+  // needs this same learner training while Main is hidden. So the learner
+  // trains from page open until the user presses Pause — nothing else stops it.
   demoStart();
 }
 function demoSampleNeg(r) { return R.sampleNegTable(r, DEMO.negTable); }
@@ -1234,32 +1245,6 @@ function demoReset() {
   initDemo(text);
   renderUpdateDisplay();
 }
-let demoObserverSet = false;
-function setupDemoObserver() {
-  if (demoObserverSet) return;
-  demoObserverSet = true;
-  const ids = ['step2', 'step4Birth', 'step4Data', 'step4Guess', 'step4Loss', 'step4Update', 'step4', 'step4Works'];
-  if (!('IntersectionObserver' in window)) { demoStart(); return; }
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) DEMO.visible.add(entry.target.id);
-      else DEMO.visible.delete(entry.target.id);
-    });
-    if (DEMO.visible.size > 0) {
-      DEMO.hadVisible = true;
-      if (!DEMO.userPaused && !DEMO.running) demoStart();
-    }
-    // Do not pause while the ternary tab is open: its live demo shows this
-    // same learner's weights rounded to -1/0/+1, so it must keep training.
-    else if (DEMO.running && !$('ternaryView').hidden) { /* keep training for the ternary live demo */ }
-    // Only pause on a real scroll-away: the observer's first callback fires
-    // with every section hidden before the user has seen any of them, and
-    // pausing there (the v4.6 bug) killed the training-on-open start before
-    // its first tick. hadVisible is only set once a section has been seen.
-    else if (DEMO.running && DEMO.hadVisible) demoPause();
-  }, { threshold: 0.1 });
-  ids.forEach((id) => { const el = $(id); if (el) obs.observe(el); });
-}
 function renderBirth() {
   const b = DEMO.birth;
   $('birthWeights').innerHTML = 'The word “the” starts as 64 random numbers — the first 6: <b>' + b.emb.join(', ') + '</b> · every one of the ' + V.toLocaleString() + ' words starts like this, so the whole model is <b>' + b.paramCount.toLocaleString() + ' random numbers</b> that know nothing yet.';
@@ -1300,7 +1285,7 @@ function renderDemoBadge() {
   // because initDemo set that text before the learner had taken a step.
   if (!DEMO_READY || !DEMO) return;
   const slice = DEMO.stream.length.toLocaleString();
-  if (DEMO.steps === 0) setBadge('demoBadge', 'Live learner — starting…');
+  if (DEMO.steps === 0) setBadge('demoBadge', DEMO.userPaused ? 'Live learner — paused before it started' : 'Live learner — starting…');
   else if (DEMO.running) setBadge('demoBadge', 'Live learner — training since the page opened (' + slice + ' words of Wikipedia in its slice)');
   else setBadge('demoBadge', 'Live learner — paused at step ' + DEMO.steps + ' (' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' words fed so far)');
 }
@@ -1621,6 +1606,10 @@ function initDrawer() {
 }
 
 function init() {
+  // Stamp the running version into the footer first, so the page itself
+  // says which code is executing even if the service worker served a mix.
+  const fv = document.querySelector('footer p');
+  if (fv && !fv.textContent.includes(APP_VERSION)) fv.textContent += ' · App version ' + APP_VERSION + '.';
   buildNodeSliders();
   buildAnglePickers();
   setup3d();
