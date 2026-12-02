@@ -1,68 +1,149 @@
-# AI Brain Tests — v3
+# AI Brain Tests — v4: small model only
 
 A real AI, built in front of you. One scrolling page that shows how a real AI
-is made, step by step, then lets you talk to it at the bottom.
+is made, step by step, then lets you talk to it at the bottom. No big model,
+no download of a 500 MB model, no dictionary — one small model with real
+weights, trained on Wikipedia.
 
 Live at: https://josephvand-del.github.io/ai-brain-test/
 
 ## What it is
 
 - **Step 1 — Words become tokens:** type text and see it split into the
-  model's real tokens with their real IDs, using the real tokenizer.
-- **Step 2 — Tokens become numbers:** a real 896-number embedding vector for a
-  word, read out of the model's actual embedding table, plus a real 2D plot
-  (PCA, implemented in plain JS) of 20 words' real vectors, with cosine
-  similarity numbers between word pairs.
-- **Step 3 — The network:** the real Qwen2.5-0.5B-Instruct config — 24 layers,
-  hidden size 896, 14 attention heads, 151,936-token vocabulary, ~494M
-  parameters. Tap any layer for its real numbers.
+  small model's own word tokens with their real IDs, from its own
+  10,004-word vocabulary.
+- **Step 2 — Tokens become numbers:** the small model's own embedding table,
+  shown three ways — the whole table as a matrix (10,004 rows × 64 columns,
+  each row one horizontal stripe of coloured cells, one cell per axis; tap a
+  stripe to see the word's whole vector, tap a cell for its exact value), the
+  same words as arrows in a rotatable 3D graph (PCA to 3 components, with
+  lines joining connecting words), and the angle between any two words with
+  the dot-product maths worked out live. Three measures side by side
+  (cosine similarity, dot product, Euclidean distance) make the point that
+  no single column decides similarity — it emerges from the geometry across
+  all columns. The payoff: the king − man + woman ≈ queen analogy drawn as
+  vector arithmetic in the 3D graph, with the real cosine to queen shown —
+  never staged.
+- **Step 3 — The network:** the small model's own layers — embedding,
+  recurrent (hidden), output — with real dimensions and weight counts, tap
+  a layer for its numbers, and a forward pass with real numbers.
 - **Step 3½ — The math behind a node:** sliders for inputs, weights, and a
   bias; every step (input × weight, sum, + bias, sigmoid) computed live from
   the sliders, with the activation curve and the value marked on it.
-- **Step 4 — How it learns:** a real tiny network (a word-level RNN, ~29,000
-  weights) trained live in the browser with hand-written forward pass,
-  backprop through time, and Adam updates. Its job is a mini version of the
-  Wikipedia brain, but real: it learns 119 simple facts (question → answer)
-  and answers questions from its weights — no lookup, no retrieval. The page
-  walks it through its whole life as you scroll: birth (random weights, a
-  nonsense first answer) → data (the facts, fed in live) → guess → loss →
-  weight update → repeat (loss falling, check questions answered right) → it
-  works (ask it yourself).
+- **Step 4 — How it learns:** the walkthrough, birth → data → guess → loss
+  → weight update → repeat → it works, training advancing as you scroll.
+  The main model was pre-trained in a VM (see below); the page also runs a
+  fresh tiny copy training live on a small slice of the same Wikipedia text,
+  clearly labelled, so you can watch learning happen.
 - **Step 5 — How it writes:** next-word prediction from the model's real
   logits — top-5 candidates with real probabilities, one word at a time.
-- **Talk to it:** a chat with the real model, streaming tokens from its own
-  weights.
+- **Talk to it:** ask the trained model questions and it generates text
+  from its weights.
 
 ## The model
 
-`onnx-community/Qwen2.5-0.5B-Instruct` via `@huggingface/transformers@3.7.0`,
-loaded in the browser. The loader first asks the device for a real WebGPU
-adapter — if there is one, WebGPU (q4f16, ~460 MB); otherwise straight to
-WASM CPU (q4, ~750 MB), with no fixed download timeout (a stall watchdog
-fails it only if nothing arrives for two minutes) and a mirror retry. Models
-are cached by the library in the browser Cache API, so a reload does not
-re-download them.
+A word-level RNN language model (predict the next word), written from
+scratch in plain JavaScript (`rnn.js`) — no ML library, no imported model.
+
+- Vocabulary: **10,004** words — the 10,000 most common English words
+  (google-10000-english list) plus `<pad>`, `<bos>`, `<eos>`, `<unk>`.
+- Training data: **2,049,748 tokens** from **6,590 Simple Wikipedia**
+  articles (**137,774 sentences**). `<unk>` rate 14.6% of word tokens
+  (words outside the top-10k list); 9,454 of the 10,000 words appear in
+  the corpus.
+- Architecture: embedding dim 64, hidden size 64, tied weights (the
+  embedding rows double as the output rows), **658,516 parameters**.
+- Training: sampled softmax (true next word + 64 sampled negatives, so a
+  full 10,000-way softmax is never needed while training), Adam, learning
+  rate 0.005 → 0.0005. **3 epochs, 15,210 steps** (5,070/epoch);
+  1,947,260 train tokens, 102,488 validation tokens.
+- Training results (real numbers from the run; the full curve is in
+  `train-loss.json`): validation loss fell from ~5.29 (step 500) to a best
+  of **4.45 (perplexity ~86) at the end of epoch 2** (step 9,000), then
+  crept up to 4.66–4.98 in epoch 3 (mild overfitting), so the shipped
+  weights are the **epoch-2 checkpoint** — the best validation loss, not
+  the final epoch. Training took **~13.1 minutes** in Node (15,210 steps,
+  ~1,160 steps/min, batch 16 × 24 tokens). Sampled training loss ended
+  ~1.8; the sampled loss is not the true loss (it is computed over 65
+  words, not 10,004), so the validation loss above is the honest number.
+  Sample generated text (from the shipped epoch-2 weights, seed 99;
+  `<pad>`/`<bos>`/`<unk>` never generated — `<unk>` is a training
+  placeholder for out-of-vocabulary words, so the model picks its best
+  real word instead; see `samples.txt` for the full set):
+  - "the sun is a large body of the planet"
+  - "the king of the french empire in italy"
+  - "water is a large area of the area of the north east"
+  - "dogs are often used to make the same way"
+  - "the cat sat on the sun and the first time"
+  It is a 658k-parameter model trained on 2M tokens — the English is
+  real and made of common words, but it repeats itself and the sense is
+  shallow. That is the honest capability of this size; it is not a
+  big model, and it does not pretend to be.
+- How the training method was chosen (the failures are part of the
+  record, and they are documented in `rnn.js`): unigram-sampled negatives
+  made validation loss RISE; a log-Q correction made it far worse than
+  random (12–13); uniform negatives with no correction worked (above);
+  uniform negatives plus a constant logit shift also failed (stuck at
+  ~7.5). Uniform + no correction is what shipped.
+
+The trained weights ship as `weights.b64` (fp16, base64 inside a text file,
+~1.7 MB) and `vocab.json`. The page loads them on first visit; after that
+the service worker keeps them on the device (see below).
+
+## Installable app (PWA)
+
+- `manifest.json` — installs to the home screen (display standalone).
+- `sw.js` — service worker. On first load it caches the app shell AND the
+  trained weights, so after the first visit the app opens from the device
+  and does not re-download the AI. The first download happens once, on home
+  wifi.
+- The cache is versioned (`ai-brain-v4` in `sw.js`) — **bump the cache name
+  on every release**. When a new version is pushed, the browser fetches the
+  new worker, it installs and activates at once (`skipWaiting` +
+  `clients.claim`), the old cache is deleted, and the open page is offered
+  a reload. Nothing to clear by hand.
+- `icon.svg` — the app icon. SVG, not PNG: the GitHub push route only
+  accepts UTF-8 text files, so a binary PNG cannot be shipped this way.
+  Chrome accepts SVG manifest icons for installation.
 
 ## Honesty rules
 
-- No fake numbers, tokens, weights, probabilities, or answers. Every point on
-  the plot is a real vector from the real model, reduced by real PCA math.
+- No fake numbers, tokens, weights, probabilities, or answers. Every point
+  on the plot is a real vector from the real model, reduced by real PCA math.
+- The analogy (king − man + woman ≈ queen) is computed from the model's
+  actual vectors and shows the real cosine to queen — if it is weak, the
+  number says so.
 - Anything that is only a sketch is labelled SCHEMATIC.
 - If something cannot load, the page says so with the real error — it never
   fakes an answer.
 - The training demo really trains (loss falls or it is broken); the chat
   really generates.
-- It is a small model (0.5B parameters), so answers will be rough and
-  sometimes wrong — that is the point of seeing a real small AI.
+- It is a small model (658,516 parameters), so its English will be rough
+  and sometimes wrong — that is the point of seeing a real small AI.
 
 ## Files
 
 - `index.html` — the whole page (sections in order: tokens → numbers →
   network → node math → training → next-word → chat)
-- `app.js` — everything: model loading, tokenizer demo, embedding-table
-  reader (ONNX protobuf parsing over HTTP Range requests), PCA, node-math
-  demo, MLP trainer, next-word prediction, chat
+- `app.js` — everything: tokenizer demo, embedding-table visuals (matrix
+  heatmap, 3D graph, angle/measures/analogy), layer list, node-math demo,
+  live-training demo, next-word prediction, chat, service-worker
+  registration
+- `rnn.js` — the RNN core (shared by the page and the Node trainer):
+  sampled softmax, Adam, fp16+base64 codec
 - `styles.css` — mobile-first styling
+- `vocab.json` — the 10,004-word vocabulary
+- `weights.b64` — the trained weights (fp16, base64)
+- `train-loss.json` — the real loss curve from the training run (loss +
+  validation loss per epoch, corpus size, epochs)
+- `demo-slice.txt` — the small slice of Wikipedia text the live demo
+  trains on (219 sentences, 2,773 words)
+- `manifest.json`, `sw.js`, `icon.svg` — the installable-app pieces
+- `package.json` — `{"type":"module"}` so Node treats `rnn.js` as ESM
+
+Training scripts (kept in `~/workspace/v4-train/`, not shipped):
+`scrape_tokenize.py` (Simple Wikipedia scrape + tokenization),
+`train.mjs` (the Node trainer), `extract-slice.py` (the demo slice).
 
 No build step, no server, no API keys. Static files only.
 
@@ -74,7 +155,8 @@ python3 -m http.server 8000
 ```
 
 (A plain `file://` open works for the page itself, but the ES module import
-needs a local server.)
+needs a local server. The service worker only runs over http(s), so use the
+server to test install/offline behaviour.)
 
 ## History
 
@@ -83,10 +165,14 @@ needs a local server.)
 - v2: added a generation step on top of the same retrieval.
 - v3: scrapped the retrieval/dictionary approach entirely — a real model,
   built step by step in front of the user.
-- v3.1: fixed the big-model loader — it used to check only that
-  `navigator.gpu` exists (true on phones with no usable adapter), then fail
-  on "Failed to get GPU adapter" before any download started and never
-  visibly fall back to WASM. Now it probes for a real adapter first, goes
-  straight to WASM when there is none, and the ~750 MB download has no
-  fixed timeout (a stall watchdog fails it only if nothing arrives for two
-  minutes), with live MB progress.
+- v3.1: fixed the big-model loader (WebGPU probe, WASM fallback, stall
+  watchdog). Superseded: the big model was dropped entirely in v4.
+- v4: small model only. No imported model, no transformers.js, no WebGPU.
+  The small RNN learns the 10,000 most common English words from a Simple
+  Wikipedia scrape; every step (tokenizer, vectors, layers, node math,
+  training, generation) uses it. Step 2 rebuilt around the geometry:
+  unsorted-matrix table, 3D vector graph with connecting lines, angle +
+  cosine + dot-product maths, three similarity measures, the king − man +
+  woman analogy with real numbers, and the full 10,004 × 64 matrix heatmap.
+  Installable as a home-screen app; the trained weights download once and
+  live on the device.

@@ -3,30 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10131a">
+<meta name="description" content="Watch a real small AI learn: tokens, vectors, layers, training — then talk to it. The trained model lives on your device.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>How a Real AI Is Made — AI Brain Tests</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="sw-update" id="swUpdate" hidden>There's a new version of this app. <button id="swReload" class="btn">Reload to update</button></div>
 <header class="hero">
   <h1>How a real AI is made</h1>
-  <p class="sub">No dictionary. No lookup tricks. A real model with real weights, built in front of you — scroll down to see each step, then talk to it at the bottom.</p>
+  <p class="sub">No big model, no dictionary. One small model with real weights, trained on Wikipedia — built in front of you. Scroll down to see each step, then talk to it at the bottom.</p>
   <div class="model-card" id="modelCard">
     <div class="model-row">
-      <span class="dot" id="tokDot"></span>
-      <span id="tokBadge">Tokenizer — loading…</span>
+      <span class="dot" id="vocabDot"></span>
+      <span id="vocabBadge">Vocabulary — loading…</span>
     </div>
     <div class="model-row">
-      <span class="dot" id="genDot"></span>
-      <span id="genBadge">Thinking model — loading…</span>
+      <span class="dot" id="weightsDot"></span>
+      <span id="weightsBadge">Trained weights — loading…</span>
     </div>
-    <div class="progress-wrap" id="progressWrap">
-      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-      <div class="progress-text" id="progressText">Starting download…</div>
+    <div class="model-row">
+      <span class="dot" id="demoDot"></span>
+      <span id="demoBadge">Live learner — ready when you scroll</span>
     </div>
     <div class="load-detail" id="loadDetail"></div>
-    <div class="spinner-row" id="spinnerRow"><span class="spinner"></span><span id="spinnerText">Loading the brain…</span></div>
   </div>
-  <p class="honest">Honest note: this is a small model — Qwen2.5 with 0.5 billion parameters. Its answers will be rough and sometimes wrong. That is the point: you are seeing a real small AI, not a big one.</p>
+  <p class="honest">Honest note: this is a small model — it learned from Simple Wikipedia, and it only knows the 10,000 most common English words. Its English will be rough and sometimes wrong. That is the point: you are seeing a real small AI, not a big one, and you can watch a fresh copy of it learn live below.</p>
+  <p class="install-note">Add it to your home screen and it works like an app — the trained AI downloads once, on your home wifi, then lives on your device and the app opens without downloading it again.</p>
 </header>
 
 <main>
@@ -34,12 +40,12 @@
 <section class="step" id="step1">
   <div class="step-num">Step 1</div>
   <h2>Words become tokens</h2>
-  <p>A model cannot read letters. It reads <b>tokens</b> — chunks of text, each with its own ID number. "Unbelievable" is not one piece to a model; it is three: <i>un</i> + <i>belie</i> + <i>vable</i>. Type anything and see it split by the real tokenizer from the model below.</p>
+  <p>A model cannot read letters. It reads <b>tokens</b> — words, each with its own ID number. This model's whole vocabulary is the <b>10,000 most common English words</b> (plus four special tokens). Type anything and see it split by the model's own word tokenizer. A word it never learned becomes <b>&lt;unk&gt;</b> — "unknown".</p>
   <div class="input-row">
     <input id="tokInput" type="text" value="Hello world, this is a real AI" placeholder="Type something…">
     <button id="tokBtn" class="btn" disabled>Split it</button>
   </div>
-  <div class="tok-status" id="tokStatus">Waiting for the tokenizer to load…</div>
+  <div class="tok-status" id="tokStatus">Waiting for the vocabulary to load…</div>
   <div class="tokens" id="tokenChips"></div>
   <div class="examples" id="tokExamples"></div>
 </section>
@@ -48,30 +54,72 @@
 <section class="step" id="step2">
   <div class="step-num">Step 2</div>
   <h2>Tokens become numbers</h2>
-  <p>Every token is looked up in a giant table called the <b>embedding table</b> and turned into a list of <b id="embedDimLabel">896</b> numbers — its vector. Words with similar meanings end up with similar lists of numbers, so they sit near each other. Tap a word to see its real vector from this model's table.</p>
+  <p>Every word is looked up in a giant table called the <b>embedding table</b> and turned into a list of <b id="embedDimLabel">64</b> numbers — its vector. Here is the important part: <b>the table is not a sorted list of similar items. It is an unsorted matrix.</b> One row per word, each row a learned vector — and the order of the rows means nothing. It is just the order the words happened to be listed in the vocabulary, which is arbitrary. Similar words are <b>not</b> next to each other in the table. Similarity comes from the <b>geometry</b> of the vectors — the angle and the distance between them — not from their order.</p>
+
+  <h3>The table itself — a matrix</h3>
+  <p>Here is what the embedding table <b>actually</b> looks like: a matrix. Rows are the vocabulary, columns are the embedding dimension.</p>
+  <div class="shape-label" id="matrixShape">10,004 × 64</div>
+  <div class="mlp-weights" id="matrixArith">Loading the table…</div>
+  <p>Below is the whole table as a heatmap. <b>Each row is one horizontal stripe of coloured cells, one cell per axis</b> — and each column is one axis, one feature, in the learned semantic space (Axis 1, Axis 2, and so on, labelled along the top). Every pixel is one real learned number (blue = positive, red = negative). Reading across one stripe gives that word's whole vector — one number per axis. The full table is 10,004 stripes, so each stripe here is a pixel tall; the raw table below zooms in on a few so you can see the stripes properly. Tap anywhere to read the exact number in that cell, and tap a stripe to highlight the full row and see the vector it forms. The table starts random and the numbers are learned: watch it change as the model trains below.</p>
+  <canvas id="matrixCanvas" width="640" height="420"></canvas>
+  <div class="vec-status" id="matrixReadout">Tap the table to read a cell, or tap a row to see that word's vector.</div>
+  <div class="matrix-detail" id="matrixDetail"></div>
+
+  <h3>The raw table — in table order</h3>
+  <p>Below are real rows of the embedding table, in table order (by word ID) — the same stripes as the full table above, zoomed in so you can see them: each row is one horizontal stripe of 64 cells, one cell per axis. Look at it: similar words are scattered through it, and the numbers look arbitrary. That is the point — the table's order carries no meaning. The meaning is in the numbers, and in how they point.</p>
+  <canvas id="rawCanvas" width="640" height="260"></canvas>
+  <div class="vec-status" id="rawStatus">The live learner has not started yet — scroll a little and it begins.</div>
+  <h3>One word, up close</h3>
+  <p>Tap a word to see its stripe from the table above, enlarged — the word's whole vector, one number per axis.</p>
   <div class="words" id="wordChips"></div>
-  <div class="vec-status" id="vecStatus">Waiting for the model to load…</div>
+  <div class="vec-status" id="vecStatus">The live learner has not started yet — scroll a little and it begins.</div>
   <canvas id="vecCanvas" width="640" height="90"></canvas>
   <div class="vec-readout" id="vecReadout"></div>
-  <h3>Same words, plotted in 2D</h3>
-  <p>896 numbers are too many to draw, so real maths (PCA) squashes each word's vector down to 2 numbers for the plot. Similar words should land near each other. Every point below is a real vector from the real model — nothing here is made up.</p>
-  <canvas id="pcaCanvas" width="640" height="420"></canvas>
-  <div class="vec-status" id="pcaStatus"></div>
+  <h3>Same words, as arrows — in 3D</h3>
+  <p>64 numbers are too many to draw, so real maths (PCA) squashes each word's vector down to 3 numbers for the plot. Each word is drawn as an <b>arrow from the centre</b> in three dimensions — because what matters is the <b>direction</b> it points. Similar words point in similar directions and sit near each other. <b>Drag the graph to turn it around</b> and look at the geometry from any side. The lines between arrows join words the geometry ties together — pairs whose vectors point nearly the same way. Compare this with the table above: the same words, scattered in the table, pointing together here. The table is unsorted; the geometry is where the meaning lives. <b>These are the live learner's vectors right now</b> — they started random, so the arrows start scattered, and they line up as it learns. Watch this graph change as you scroll down and it trains. Every arrow below is a real vector — nothing here is made up.</p>
+  <canvas id="graph3dCanvas" width="640" height="420"></canvas>
+  <div class="graph3d-bar">
+    <span class="vec-status" id="graph3dStatus">Drag the graph to turn it around.</span>
+    <button id="graph3dReset" class="btn">Reset view</button>
+  </div>
   <div class="cosine" id="cosineList"></div>
-  <p class="math-note">The maths: token → its ID → row <i>ID</i> of the embedding table → a vector of <b>896</b> numbers. The table itself has 151,936 rows (one per token) × 896 numbers — about 136 million numbers, learned during training.</p>
+  <h3>Pick two words — see the angle between them</h3>
+  <p>Similarity is an angle. Two words are similar when their arrows point nearly the same way (a small angle between them); they are unrelated when their arrows point in different directions (a wide angle). Pick any two words: their two arrows light up in the 3D graph above, with the arc between them, and the maths is worked out below.</p>
+  <div class="angle-row">
+    <select id="angleA"></select>
+    <span class="angle-vs">vs</span>
+    <select id="angleB"></select>
+  </div>
+  <div class="mlp-weights" id="angleMath">Pick two words above.</div>
+  <h3>Three ways to measure it — and no single column decides any of them</h3>
+  <p>Similarity is <b>not</b> about any single column. No one axis, no one number, makes two words similar. It emerges from the geometry across <b>all</b> columns at once: two words are similar when their vectors point in similar directions across all 64 numbers together. Here are the three usual measures for the pair you picked, side by side — each one computed live from the full vectors.</p>
+  <div class="measures" id="measures"><div class="vec-status">Pick two words above — the three measures appear here once the learner has started.</div></div>
+  <p class="math-note">Cosine similarity looks at the <b>angle</b> (direction only, ignoring length). The dot product mixes direction and length. Euclidean distance looks at the <b>gap</b> between the two arrow tips (smaller = closer). They are three views of the same geometry — and every one of them is computed from all 64 numbers. Change one column and all three move a little; no single column decides any of them.</p>
+  <p class="math-note">How vectors build correlation: the <b>dot product</b> multiplies the two vectors component by component and adds it all up — that is the number at the heart of it. Then divide by the two lengths, and you get the <b>cosine similarity</b>: 1 means the arrows point exactly the same way, 0 means they point at right angles (unrelated), −1 means they point in opposite directions. The angle is just the cosine turned back into degrees. All of it is computed live below from the real 64 numbers of each word. One honest detail: the 3D arrows are a flattened view (three directions out of 64, and the axes are scaled so you can see the shape), so the arc you <i>see</i> is approximate — the cosine number and the angle in degrees are exact, from the full 64 numbers.</p>
+  <h3>The famous analogy — as vector arithmetic</h3>
+  <p>The classic test of whether a model has really learned meaning: <b>king − man + woman ≈ queen</b>. In words: take the king arrow, walk back along the man arrow, then walk along the woman arrow — and you should land near the queen arrow. If the geometry has learned what "royal" and "male / female" mean, the arithmetic works. Turn it on and watch the path drawn step by step in the 3D graph above.</p>
+  <button id="analogyBtn" class="btn">Show the king − man + woman analogy</button>
+  <div class="mlp-weights" id="analogyMath">Turn the analogy on to see where it really lands.</div>
+  <p class="math-note">This is computed from the model's <b>actual</b> vectors — king minus man plus woman, from the real 64 numbers — and the number beside it is the real cosine similarity between the result and queen. If it lands close to queen, that is what the model has learned. If it lands far away, that is what the model has learned too: a weak-but-real result with the number shown. Nothing here is staged. One neat fact: the flattening (PCA) is linear, so the path you see is exactly the flattened version of the real 64-number arithmetic. But "close" in the 3D view is only three directions out of 64 — the cosine number is the real test of whether it landed near queen. Watch the number change as the model trains below — the analogy is one of the things learning builds.</p>
+  <h3>Similarity as a grid</h3>
+  <p>The same geometry, all at once: the cosine similarity between every pair of these words. Green means the arrows point together; red means they point apart. This grid comes straight from the vectors — it is the geometry, written as numbers.</p>
+  <div class="sim-grid" id="simHeatmap"></div>
+  <p class="math-note">The maths: word → its ID → row <i>ID</i> of the embedding table → a vector of <b>64</b> numbers. The table itself has 10,004 rows (one per word) × 64 numbers — about 640,000 numbers, learned during training. And the geometry forms during learning: the vectors start random, and training is what moves them until similar words point together.</p>
 </section>
 
 <!-- STEP 3 -->
 <section class="step" id="step3">
   <div class="step-num">Step 3</div>
   <h2>The network</h2>
-  <p>This is the real model: <b>Qwen2.5-0.5B-Instruct</b>. It is a stack of identical layers. A token's numbers pass through all 24 layers, and each layer's weights reshape them a little — that reshaping, repeated 24 times, is what turns "The capital of France is" into "Paris".</p>
-  <p><b>It comes pre-trained.</b> Its makers fed it huge amounts of text and then gave us the finished weights — we download those weights, we do not train this model on this page. Qwen's exact training data is not public, so nobody can show you the exact text it learned from. This page shows how a trained model works; it does not train one this size. The tiny network in Step 4 is the part that <i>does</i> get trained, live, in front of you.</p>
+  <p>This is the whole model — three layers, and nothing else. A word's numbers go in, the hidden state carries what has been read so far, and the output layer scores every word in the vocabulary as the next word. That is all a language model is: <b>read a word, update the memory, guess the next word</b>.</p>
   <div class="stats" id="modelStats"></div>
-  <p class="schematic-note">SCHEMATIC: a real layer holds 896 numbers per token — far too many to draw one by one. The stack below is a map of the real model, not a drawing of every neuron.</p>
+  <p class="schematic-note">SCHEMATIC: a layer holds 64 numbers per word — far too many to draw one by one. The boxes below are a map of the real model, not a drawing of every neuron.</p>
   <div class="layers" id="layerList"></div>
   <div class="layer-detail" id="layerDetail">Tap a layer above to see its real numbers.</div>
-  <div class="pulse-wrap"><div class="pulse" id="pulseBar"></div><span class="pulse-label">a token's numbers travelling through the 24 layers (schematic)</span></div>
+  <div class="pulse-wrap"><div class="pulse" id="pulseBar"></div><span class="pulse-label">a word's numbers travelling through the 3 layers (schematic)</span></div>
+  <h3>One forward pass, with real numbers</h3>
+  <p>Feed the finished model a few words and watch what comes out — the hidden state's first numbers, and the top guesses for the next word with their real probabilities:</p>
+  <div class="mlp-weights" id="fwdDisplay">Waiting for the trained weights to load…</div>
 </section>
 
 <!-- STEP 3.5 : NODE MATH -->
@@ -94,89 +142,75 @@
 <section class="step" id="step4Birth">
   <div class="step-num">Step 4 · Birth</div>
   <h2>It starts knowing nothing</h2>
-  <p>Forget the big model for a minute. Here is a <b>small</b> model — a tiny network with about 29,000 numbers in it — and you are about to watch its whole life. Its job is a mini version of the Wikipedia brain: answer simple questions about planets, animals, and everyday things. Right now it is newborn: every weight is <b>random</b>, so it knows nothing at all. These are its real starting weights — the word "mars" as 16 random numbers:</p>
+  <p>Here is a <b>fresh copy</b> of the same small model — a tiny network with about 658,000 numbers in it — and you are about to watch its whole life. Its job is to learn English from Wikipedia and write sentences. Right now it is newborn: every weight is <b>random</b>, so it knows nothing at all. These are its real starting weights — the word "the" as 64 random numbers (first 6 shown):</p>
   <div class="mlp-weights" id="birthWeights"></div>
-  <p>Ask it one question and it guesses blindly. Here is its very first answer, before it has seen a single fact:</p>
+  <p>Ask it to finish a sentence and it guesses blindly. Here is its very first try, before it has seen a single word of Wikipedia:</p>
   <div class="mlp-weights" id="birthGuess"></div>
-  <p class="math-note">That is what "untrained" looks like: random numbers in, a confident-sounding nonsense answer out. Everything after this is how those numbers stop being random.</p>
+  <p class="math-note">That is what "untrained" looks like: random numbers in, a confident-sounding nonsense sentence out. Everything after this is how those numbers stop being random.</p>
 </section>
 
 <section class="step" id="step4Data">
   <div class="step-num">Step 4 · Data</div>
   <h2>What it learns from</h2>
-  <p>A model learns from <b>examples</b> — a question plus the correct answer. This one gets <b id="vocabLine">119 question–answer pairs</b> about planets, animals, food, and everyday things. A few of them:</p>
-  <div class="corpus-list" id="corpusList">
-    <div>“What planet is called the red planet?” → <b>mars</b></div>
-    <div>“What is the largest planet?” → <b>jupiter</b></div>
-    <div>“What do cows eat?” → <b>grass</b></div>
-    <div>“What animal says moo?” → <b>a cow</b></div>
-    <div>“What fruit is yellow?” → <b>a banana</b></div>
-    <div>“What is made from milk?” → <b>cheese</b></div>
-    <div>“How many days are in a week?” → <b>seven</b></div>
-    <div>“What color is the sky?” → <b>blue</b></div>
-    <div>“What is the largest ocean?” → <b>the pacific ocean</b></div>
-    <div>“What falls from clouds?” → <b>rain</b></div>
-    <div>“What do bees make?” → <b>honey</b></div>
-    <div>“What is the fastest land animal?” → <b>a cheetah</b></div>
-    <div>…and 107 more just like these.</div>
-  </div>
-  <p>As it trains, the examples are fed in live, 16 at a time. Watch the newest batch go in:</p>
+  <p>A model learns from <b>examples</b> — real sentences. The finished model below learned from <b id="dataStats">Simple Wikipedia</b>. The live learner here trains on a small slice of the same Wikipedia text, so you can watch the same process happen. A few of the sentences it is reading right now:</p>
+  <div class="corpus-list" id="corpusList"></div>
+  <p>As it trains, the sentences are fed in live, 16 windows at a time. Watch the newest batch go in:</p>
   <div class="mlp-examples" id="trainExamples">No examples fed yet — keep scrolling and it starts learning.</div>
-  <p class="math-note">This list is the <b>training data</b> — the only facts it will ever see. At test time it never looks at this list again. It has to carry everything in its weights.</p>
+  <p class="math-note">This text is the <b>training data</b> — the only English it will ever see. At test time it never looks at this text again. It has to carry everything in its weights.</p>
 </section>
 
 <section class="step" id="step4Guess">
   <div class="step-num">Step 4 · Guess</div>
   <h2>How it makes a guess</h2>
-  <p>Take one question and run it through the network — the <b>forward pass</b>, the same maths as the node demo above, done once per word. The question's words go in, the hidden state updates word by word, and at the end the network gives every word in its vocabulary a chance of being the next word. This is live: the numbers below come from the network's <i>current</i> weights, so they change as it learns.</p>
+  <p>Take a few words and run them through the network — the <b>forward pass</b>, the same maths as the node demo above, done once per word. The words go in, the hidden state updates word by word, and at the end the network gives every word in its vocabulary a chance of being the next word. This is live: the numbers below come from the learner's <i>current</i> weights, so they change as it learns.</p>
   <div class="mlp-weights" id="guessDisplay"></div>
 </section>
 
 <section class="step" id="step4Loss">
   <div class="step-num">Step 4 · How wrong it is</div>
   <h2>How wrong it is</h2>
-  <p>A guess is only useful if you can measure how wrong it was. That measurement is called the <b>loss</b>. If the right word is "mars" and the network gave "mars" a 90% chance, the loss is tiny. If it gave "mars" a 1% chance, the loss is big. Same question as above, live:</p>
+  <p>A guess is only useful if you can measure how wrong it was. That measurement is called the <b>loss</b>. If the right next word is "cat" and the network gave "cat" a 90% chance, the loss is tiny. If it gave "cat" a 1% chance, the loss is big. Same sentence as above, live:</p>
   <div class="mlp-weights" id="lossDisplay"></div>
-  <p class="math-note">Loss is just a number for "how wrong". Training is the job of making that number smaller.</p>
+  <p class="math-note">Loss is just a number for "how wrong". Training is the job of making that number smaller. One honest detail: during training the loss is measured against 64 sampled alternatives instead of all 10,004 words — a standard shortcut, because scoring all 10,004 words for every word would be far too slow. The real test is whether it writes sensible English.</p>
 </section>
 
 <section class="step" id="step4Update">
   <div class="step-num">Step 4 · Learning from being wrong</div>
   <h2>Learning from being wrong</h2>
-  <p>Here is the whole trick of AI. After a wrong guess, the network <b>nudges every weight a little in the direction that would have made that guess better</b> — that is gradient descent, in plain words. One small nudge, one batch at a time. Below is the most recent nudge it actually made: the loss on the sample question before and after, and three of its weights before and after. The changes look tiny — that is the point. Thousands of tiny nudges add up to learning.</p>
+  <p>Here is the whole trick of AI. After a wrong guess, the network <b>nudges every weight a little in the direction that would have made that guess better</b> — that is gradient descent, in plain words. One small nudge, one batch at a time. Below is the most recent nudge it actually made: the loss on a sample sentence before and after, and three of its weights before and after. The changes look tiny — that is the point. Thousands of tiny nudges add up to learning.</p>
   <div class="mlp-weights" id="updateDisplay">No learning step has happened yet — keep scrolling.</div>
   <button id="stepOnceBtn" class="btn">Do one learning step by hand</button>
 </section>
 
 <section class="step" id="step4">
   <div class="step-num">Step 4 · Repeat</div>
-  <h2>Repeat, epoch after epoch</h2>
-  <p>One nudge does almost nothing. But the network does it thousands of times — batch after batch, round after round — and the loss falls and the answers get better. This section is training <b>right now</b>: it started by itself when you scrolled here, and it pauses when you scroll away. Watch the weights, the loss curve, and the check score move while you watch.</p>
+  <h2>Repeat, round after round</h2>
+  <p>One nudge does almost nothing. But the network does it thousands of times — batch after batch, round after round — and the loss falls and the sentences get better. This section is training <b>right now</b>: it started by itself when you scrolled here, and it pauses when you scroll away. Watch the weights, the loss curve, and what it writes move while you watch.</p>
   <div class="train-controls">
     <button id="trainBtn" class="btn primary">Start training</button>
     <button id="resetBtn" class="btn">Reset weights</button>
-    <span class="train-stats" id="trainStats">Step 0 · Loss — · Check questions —</span>
+    <span class="train-stats" id="trainStats">Step 0 · Loss — · Words fed —</span>
   </div>
   <canvas id="rnnCanvas" width="640" height="220"></canvas>
   <div class="mlp-weights" id="liveWeights"></div>
   <canvas id="lossCanvas" width="640" height="180"></canvas>
-  <div class="loss-note">Loss = how wrong it was, averaged over a batch. Lower is better. It should fall from about 5.7 toward 0.</div>
+  <div class="loss-note">Loss = how wrong it was, averaged over a batch. Lower is better. It should fall from about 4.2 toward 1 or below.</div>
+  <h3>What the learner says now</h3>
+  <p>Same starting words every time — watch its sentence get less nonsense as it trains:</p>
+  <div class="mlp-weights" id="demoGen">It has not written anything yet — keep scrolling.</div>
 </section>
 
 <section class="step" id="step4Works">
   <div class="step-num">Step 4 · It works</div>
-  <h2>It works — ask it yourself</h2>
-  <p>After all that training, the little model can answer the questions it learned — from its weights, not from a lookup. <b>Ask it something</b> from the topics it learned (planets, animals, food, everyday things). Try one of these, or type your own:</p>
-  <div class="examples" id="askExamples"></div>
-  <div class="input-row">
-    <input id="askInput" type="text" placeholder="Ask it a question…" value="What planet is called the red planet?">
-    <button id="askBtn" class="btn primary">Ask</button>
-  </div>
-  <div class="mlp-weights" id="askAnswer">Ask a question above and its answer will appear here — generated one word at a time from its weights.</div>
-  <div class="mlp-weights" id="askStatus"></div>
-  <p class="math-note">Be honest about it: this model is tiny, so its answers will be rough and sometimes wrong, and it only knows the small set of facts it trained on. That is the point — a real small AI, not a lookalike. The Wikipedia brain we made before just looked facts up; this one carries them in its weights.</p>
-  <button id="checkAllBtn" class="btn">Check it on all 119 questions</button>
-  <div class="mlp-weights" id="checkAllResult"></div>
+  <h2>It works — the finished model</h2>
+  <p>The learner above is training on a small slice so you can watch. The <b>finished model</b> below is the same network, trained in advance on this computer from all of the Wikipedia text — same process, just much longer. Here is its <b>real</b> training run: the loss curve from the actual training, not a drawing of one.</p>
+  <div class="mlp-weights" id="preStats">Loading the training record…</div>
+  <canvas id="preLossCanvas" width="640" height="180"></canvas>
+  <div class="loss-note">Real loss from the real training run. Sampled-softmax loss (see the note in "How wrong it is"). The validation line is the true loss on text it never trained on.</div>
+  <h3>What the finished model writes</h3>
+  <p>Same prompts, written by the finished model from its weights:</p>
+  <div class="mlp-weights" id="preSamples">Loading…</div>
+  <p class="math-note">Be honest about it: this model is tiny, so its sentences will be rough and sometimes wrong, and it only knows the 10,000 most common words. That is the point — a real small AI, not a lookalike. The Wikipedia brain we made before just looked facts up; this one carries English in its weights.</p>
 </section>
 
 </div><!-- /journey -->
@@ -185,36 +219,35 @@
 <section class="step" id="step5">
   <div class="step-num">Step 5</div>
   <h2>How it writes</h2>
-  <p>A chat model does not write whole sentences at once. It predicts <b>one word</b>, adds it to the sentence, and predicts the next one — hundreds of times. Here you can watch it happen with the model's real probabilities. The bars below are the model's actual next-word chances for your prompt.</p>
+  <p>A language model does not write whole sentences at once. It predicts <b>one word</b>, adds it to the sentence, and predicts the next one — over and over. Here you can watch it happen with the finished model's real probabilities. The bars below are its actual next-word chances for your sentence.</p>
   <div class="input-row">
     <input id="nextInput" type="text" value="The capital of France is" placeholder="Start a sentence…">
     <button id="nextBtn" class="btn" disabled>Predict the next word</button>
   </div>
-  <div class="next-status" id="nextStatus">Waiting for the model to load…</div>
+  <div class="next-status" id="nextStatus">Waiting for the trained weights to load…</div>
   <div class="top5" id="top5"></div>
   <div class="sentence" id="builtSentence"></div>
   <button id="keepBtn" class="btn" disabled>Keep writing (add the top word and predict again)</button>
 </section>
 
-<!-- CHAT -->
+<!-- TALK TO IT -->
 <section class="step chat" id="chat">
   <div class="step-num">Talk to it</div>
   <h2>Ask the real model</h2>
-  <p>Everything above is how it works. This is the model itself, answering from its own weights — nothing retrieved, nothing quoted. It streams its answer one token at a time, the same way it wrote the sentence above. Remember: this model was trained by its makers on huge amounts of text before it ever reached your browser — we are not training it here, and its exact training data is not public.</p>
-  <p><b>Same process, scaled up.</b> The little model you just watched learn did exactly this — guess, measure how wrong, nudge the weights, repeat — on one tiny task with a few thousand examples. This big model learned the same way, on far more data, for far longer, until it could do this: answer questions.</p>
+  <p>Everything above is how it works. This is the model itself, writing from its own weights — nothing retrieved, nothing quoted. Give it a few words and it writes the rest, one word at a time. It only knows the 10,000 most common words, so keep your prompt to ordinary words and it will do its best.</p>
   <div class="chat-log" id="chatLog">
-    <div class="chat-msg model"><b>Model:</b> Hi — I am a small model running entirely in your browser. Ask me something.</div>
+    <div class="chat-msg model"><b>Model:</b> Hi — I am a small model that learned English from Wikipedia. Give me a few words and I will write the rest.</div>
   </div>
   <div class="input-row">
-    <input id="chatInput" type="text" placeholder="Ask something…" disabled>
+    <input id="chatInput" type="text" placeholder="Start a sentence…" disabled>
     <button id="chatSend" class="btn primary" disabled>Send</button>
   </div>
-  <div class="chat-status" id="chatStatus">Waiting for the model to load…</div>
+  <div class="chat-status" id="chatStatus">Waiting for the trained weights to load…</div>
 </section>
 </main>
 
 <footer>
-  <p>Built with <a href="https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct">Qwen2.5-0.5B-Instruct</a> running in your browser via Transformers.js. No server, no account, no key — your words never leave this device.</p>
+  <p>Built with a hand-written word-level RNN in plain JavaScript — no server, no account, no key, nothing downloaded except the model's own weights (about 1.7 MB). Your words never leave this device. Training text: Simple Wikipedia. Vocabulary: the 10,000 most common English words.</p>
 </footer>
 
 <script type="module" src="app.js"></script>

@@ -1,1174 +1,1061 @@
-// AI Brain Tests v3 — rebuilt from scratch. A REAL model, built in front of you.
-// No retrieval, no facts file, no quotes. The model is Qwen2.5-0.5B-Instruct
-// running in your browser via @huggingface/transformers 3.7.0. Every number on
-// this page is real: tokens from the real tokenizer, vectors from the real
-// embedding table (read out of the model file), layer numbers from the real
-// config, probabilities from the real logits, answers from the real model.
-// Anything that is only a sketch is labelled SCHEMATIC.
+// AI Brain Tests v4 — SMALL MODEL ONLY. No big model, no transformers.js,
+// no download. One small word-level RNN (10,004 words, 658,516 weights),
+// trained on Simple Wikipedia. Two copies of it live on this page:
+//   PRE  — the finished model, trained in advance on this computer from the
+//          full Wikipedia scrape (weights.b64). This is the one you talk to.
+//   DEMO — a fresh copy that trains live in your browser on a small slice of
+//          the same Wikipedia text, so you can watch it learn as you scroll.
+// Every number on this page is real. Anything that is only a sketch is
+// labelled SCHEMATIC.
+import * as R from './rnn.js';
 
-const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0/+esm';
-const MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
-const CONFIG_URL = 'https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/config.json';
-const GEN_MAX_TOKENS = 150;
-const GEN_TIMEOUT_MS = 120000;
-// The big model file is ~750 MB. There is NO fixed wall-clock timeout on
-// the download itself: it is allowed to take as long as it keeps moving.
-// It only gives up if nothing arrives for MODEL_STALL_MS, or after a very
-// long last-resort cap. (The old 300s cap could kill a slow-but-healthy
-// phone download.)
-const MODEL_STALL_MS = 120000;
-const MODEL_OVERALL_MS = 30 * 60 * 1000;
-const ADAPTER_TIMEOUT_MS = 8000;
-
-// Config verified live from config.json on 2026-12-01. Used until the live
-// fetch below confirms (or corrects) it.
-const EMBEDDED_CONFIG = {
-  hidden_size: 896, intermediate_size: 4864, num_hidden_layers: 24,
-  num_attention_heads: 14, num_key_value_heads: 2, vocab_size: 151936,
-  max_position_embeddings: 32768, hidden_act: 'silu', tie_word_embeddings: true,
-};
-
-let T = null;
-let tokenizer = null;
-let model = null;
-let modelConfig = EMBEDDED_CONFIG;
-let configSource = 'verified copy';
-let modelDevice = '';
-let modelReady = false;
-let tokenizerReady = false;
-let genError = '';
-let embedFileName = 'model_q4.onnx'; // WASM path; WebGPU uses model_q4f16.onnx
-let loadStart = 0;
-let elapsedTimer = null;
-const progressFiles = new Map(); // file -> {loaded, total}
-let lastProgressAt = 0; // last time any download progress arrived
-let bigFileDone = false; // true once a .onnx model file has fully downloaded
-
-// ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
-const now = () => performance.now();
 const fmt = (n, d = 2) => Number(n).toFixed(d);
 function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function mulberry32(seed) {
-  return function () {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function withTimeout(promise, ms, label) {
-  let timer = null;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(label + ' timed out after ' + Math.round(ms / 1000) + 's')), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
-}
-
-// ---------- loading UI: spinner + progress bar + elapsed time ----------
 function setDot(id, state) {
   const el = $(id);
-  el.className = 'dot' + (state === 'ready' ? ' ready' : state === 'failed' ? ' failed' : '');
+  if (el) el.className = 'dot' + (state === 'ready' ? ' ready' : state === 'failed' ? ' failed' : '');
 }
-function setBadge(id, text) { $(id).textContent = text; }
-function setLoadDetail(msg) { $('loadDetail').textContent = msg || ''; }
-function updateProgress() {
-  let loaded = 0, total = 0, known = 0;
-  progressFiles.forEach((f) => {
-    if (f.total > 0) { loaded += f.loaded; total += f.total; known++; }
-  });
-  const secs = Math.max(0, Math.round((now() - loadStart) / 1000));
-  if (known > 0 && total > 0) {
-    const pct = Math.min(100, (loaded / total) * 100);
-    $('progressFill').style.width = pct.toFixed(1) + '%';
-    $('progressText').textContent = 'Downloaded ' + (loaded / 1048576).toFixed(0) + ' MB of ' + (total / 1048576).toFixed(0) + ' MB · ' + secs + 's elapsed';
-  } else {
-    $('progressText').textContent = 'Downloading… ' + secs + 's elapsed';
+function setBadge(id, text) { const el = $(id); if (el) el.textContent = text; }
+
+// ---------- state ----------
+let VOCAB = null, wordToId = null, V = 0;
+let PRE = null;          // finished model { params, V, E, H }
+let PRE_READY = false;
+let TRAIN_REC = null;    // train-loss.json
+let DEMO = null;         // live learner { rnn, slice, negTable, rng, steps, lossHist, ... }
+let DEMO_READY = false;
+
+const SAMPLE_PROMPT = 'the cat sat on the';
+const PLOT_WORDS = ['king', 'queen', 'man', 'woman', 'boy', 'girl', 'dog', 'cat', 'bird', 'fish', 'paris', 'france', 'london', 'england', 'water', 'food', 'bread', 'cheese', 'sun', 'moon', 'star', 'sky', 'car', 'book', 'school', 'house', 'tree', 'flower'];
+
+// ---------- loading ----------
+async function loadAll() {
+  // Vocabulary first — everything else needs it.
+  try {
+    const res = await fetch('vocab.json');
+    if (!res.ok) throw new Error('vocab.json: HTTP ' + res.status);
+    VOCAB = await res.json();
+    V = VOCAB.length;
+    wordToId = new Map(VOCAB.map((w, i) => [w, i]));
+    setDot('vocabDot', 'ready');
+    setBadge('vocabBadge', 'Vocabulary — ' + V.toLocaleString() + ' words ready (the 10,000 most common English words)');
+    $('tokBtn').disabled = false;
+    runTokenizerDemo();
+    buildTokExamples();
+    buildWordChips();
+    renderMatrixShape();
+    buildLayerList();
+    renderModelStats();
+  } catch (e) {
+    setDot('vocabDot', 'failed');
+    setBadge('vocabBadge', 'Vocabulary — failed to load: ' + e.message);
+    $('tokStatus').textContent = 'The vocabulary could not load, so nothing below can work. ' + e.message;
+    return;
   }
-}
-function startElapsed() {
-  loadStart = now();
-  if (elapsedTimer) clearInterval(elapsedTimer);
-  elapsedTimer = setInterval(updateProgress, 250);
-}
-function stopSpinner() {
-  if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
-  $('spinnerRow').classList.add('done');
-}
-function onProgress(p) {
-  if (!p || !p.file) return;
-  lastProgressAt = now();
-  if (p.status === 'progress') progressFiles.set(p.file, { loaded: p.loaded || 0, total: p.total || 0 });
-  else if (p.status === 'done') {
-    progressFiles.set(p.file, { loaded: p.total || 0, total: p.total || 0 });
-    if (p.file.endsWith('.onnx')) bigFileDone = true;
-  }
-  updateProgress();
+  // The rest in parallel.
+  loadWeights();
+  loadTrainRecord();
+  loadDemoSlice();
 }
 
-// ---------- model loading (robust: dynamic import, timeout, mirror retry) ----------
-async function loadTransformers() {
-  if (T) return T;
-  T = await import(TRANSFORMERS_URL);
-  if (T.env) { T.env.allowLocalModels = false; T.env.useBrowserCache = true; }
-  return T;
-}
-async function loadTokenizer() {
-  setBadge('tokBadge', 'Tokenizer — loading…');
+async function loadWeights() {
   try {
-    const Tmod = await loadTransformers();
-    tokenizer = await withTimeout(
-      Tmod.AutoTokenizer.from_pretrained(MODEL_ID, { progress_callback: onProgress }),
-      90000, 'Tokenizer'
-    );
-    tokenizerReady = true;
-    setDot('tokDot', 'ready');
-    setBadge('tokBadge', 'Tokenizer — ready');
-    $('tokStatus').textContent = 'Tokenizer ready — ' + MODEL_ID + '. Type something and split it.';
-    $('tokBtn').disabled = false;
-    buildTokExamples();
-    runTokenizerDemo();
-  } catch (e) {
-    setDot('tokDot', 'failed');
-    setBadge('tokBadge', 'Tokenizer — failed to load');
-    $('tokStatus').textContent = 'Tokenizer could not load: ' + ((e && e.message) || e) + ' — the token demo needs it.';
-    setLoadDetail('Tokenizer failed: ' + ((e && e.message) || e));
-  }
-}
-async function fetchConfig() {
-  try {
-    const res = await withTimeout(fetch(CONFIG_URL), 15000, 'config.json');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const cfg = await res.json();
-    if (cfg.hidden_size && cfg.num_hidden_layers && cfg.vocab_size) {
-      modelConfig = cfg;
-      configSource = 'live from config.json';
-      renderModelStats();
-    }
-  } catch (e) {
-    console.warn('Live config fetch failed — using the verified copy.', e);
-  }
-}
-// Ask the device for a real graphics adapter BEFORE trying WebGPU.
-// navigator.gpu exists on many phones that have NO usable adapter, so
-// checking `navigator.gpu` alone sends those phones down a doomed path:
-// a wasted attempt, then the confusing "Failed to get GPU adapter" error.
-// If there is no adapter, WebGPU is never attempted at all.
-async function webgpuAvailable() {
-  if (typeof navigator === 'undefined' || !navigator.gpu) return false;
-  try {
-    const adapter = await withTimeout(navigator.gpu.requestAdapter(), ADAPTER_TIMEOUT_MS, 'WebGPU adapter check');
-    return !!adapter;
-  } catch (e) {
-    return false;
-  }
-}
-// Wait for a model download with a STALL watchdog instead of a fixed
-// timeout: the download may take as long as it keeps moving (a ~750 MB
-// file on a phone connection can take many minutes), and it only fails if
-// no progress arrives for MODEL_STALL_MS, or after a very long last-resort
-// cap. Progress events — or the .onnx file finishing — reset the stall
-// clock, so a slow-but-healthy download is never killed for being slow.
-function loadWithWatchdog(promise, label) {
-  lastProgressAt = now();
-  bigFileDone = false;
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const finish = (ok, value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(overall);
-      clearInterval(watch);
-      if (ok) resolve(value); else reject(value);
-    };
-    const overall = setTimeout(() => {
-      finish(false, new Error(label + ' did not finish within ' + Math.round(MODEL_OVERALL_MS / 60000) + ' minutes'));
-    }, MODEL_OVERALL_MS);
-    const watch = setInterval(() => {
-      if (!bigFileDone && now() - lastProgressAt > MODEL_STALL_MS) {
-        finish(false, new Error(label + ' stalled — no download progress for ' + Math.round(MODEL_STALL_MS / 1000) + 's'));
-      }
-    }, Math.min(10000, MODEL_STALL_MS / 2)); // poll at most twice per stall window
-    promise.then((v) => finish(true, v), (e) => finish(false, e));
-  });
-}
-async function loadModelOnce(device, dtype) {
-  const Tmod = await loadTransformers();
-  progressFiles.clear(); // drop any stale partial entries from a failed attempt
-  const attempt = () => Tmod.AutoModelForCausalLM.from_pretrained(MODEL_ID, {
-    device, dtype, progress_callback: onProgress,
-  });
-  try {
-    return await loadWithWatchdog(attempt(), 'Thinking model (' + device + ')');
-  } catch (e1) {
-    console.warn('Model load failed on huggingface.co — retrying via mirror.', e1);
-    try {
-      if (Tmod.env && 'remoteHost' in Tmod.env) Tmod.env.remoteHost = 'https://hf-mirror.com';
-      return await loadWithWatchdog(attempt(), 'Thinking model (' + device + ')');
-    } catch (e2) {
-      if (Tmod.env && 'remoteHost' in Tmod.env) Tmod.env.remoteHost = 'https://huggingface.co';
-      throw new Error(((e2 && e2.message) || e2) + ' (first try: ' + ((e1 && e1.message) || e1) + ')');
-    }
-  }
-}
-async function loadModel() {
-  setBadge('genBadge', 'Thinking model — starting…');
-  setLoadDetail('');
-  startElapsed();
-  try {
-    // 1. WebGPU ONLY if this device actually has a graphics adapter.
-    // The old check (`navigator.gpu` exists) was wrong: it is defined on
-    // many phones with no usable adapter, so those phones tried WebGPU,
-    // failed in under a minute with "Failed to get GPU adapter" — before
-    // any download had even started — and the error looked like the whole
-    // load had failed. Now the adapter is probed first; no adapter means
-    // WebGPU is never attempted and its error can never appear.
-    setLoadDetail('Checking whether this device has a graphics chip for WebGPU…');
-    const hasWebGPU = await webgpuAvailable();
-    if (hasWebGPU) {
-      try {
-        setBadge('genBadge', 'Thinking model — downloading the graphics version (~460 MB)…');
-        model = await loadModelOnce('webgpu', 'q4f16');
-        modelDevice = 'WebGPU';
-        embedFileName = 'model_q4f16.onnx';
-      } catch (eWeb) {
-        console.warn('WebGPU path failed, falling back to WASM.', eWeb);
-        setLoadDetail('The graphics path did not work on this device — switching to the CPU path…');
-        model = null;
-      }
-    } else {
-      setLoadDetail('No graphics chip for WebGPU on this device — using the CPU path. Slower to load, same answers.');
-    }
-    // 2. CPU path (WASM): the ~750 MB model. This is a flat, sequential
-    // step — it ALWAYS runs when the graphics path did not produce a
-    // model. There is no fixed download timeout: the progress bar shows
-    // the real MB as they arrive, and the download is allowed to take as
-    // long as it keeps moving. It only gives up if nothing arrives for
-    // two minutes.
-    if (!model) {
-      setBadge('genBadge', 'Thinking model — downloading the CPU version (~750 MB)…');
-      setLoadDetail('Downloading the CPU model — this is a big file and can take several minutes on a slow connection. The bar below shows the real progress.');
-      model = await loadModelOnce('wasm', 'q4');
-      modelDevice = 'WASM';
-      embedFileName = 'model_q4.onnx';
-    }
-    if (model.config) { modelConfig = model.config; configSource = 'from the loaded model'; renderModelStats(); }
-    modelReady = true;
-    setDot('genDot', 'ready');
-    setBadge('genBadge', 'Thinking model ready — Qwen 0.5B (' + modelDevice + ')');
-    $('progressFill').style.width = '100%';
-    $('progressText').textContent = 'Download complete.';
-    stopSpinner();
+    const res = await fetch('weights.b64');
+    if (!res.ok) throw new Error('weights.b64: HTTP ' + res.status);
+    const b64 = (await res.text()).trim();
+    const params = R.deserializeParams(b64, V);
+    PRE = { params, V, E: R.E, H: R.H };
+    PRE_READY = true;
+    setDot('weightsDot', 'ready');
+    setBadge('weightsBadge', 'Trained weights — ready (' + R.paramCount(V).toLocaleString() + ' numbers, learned from Simple Wikipedia)');
     $('nextBtn').disabled = false;
     $('keepBtn').disabled = false;
     $('chatInput').disabled = false;
     $('chatSend').disabled = false;
-    $('nextStatus').textContent = 'Model ready (' + modelDevice + '). Predict a word, or keep writing to build a sentence.';
-    $('chatStatus').textContent = 'Model ready (' + modelDevice + '). Ask it something.';
-    computeStep2();
+    $('nextStatus').textContent = 'Ready — predicting with the finished model.';
+    $('chatStatus').textContent = 'Ready — the finished model is listening.';
+    renderFwdDisplay();
+    renderPreSamples();
   } catch (e) {
-    genError = (e && e.message) || String(e);
-    setDot('genDot', 'failed');
-    setBadge('genBadge', 'Thinking model — failed to load');
-    setLoadDetail('Thinking model failed to load: ' + genError);
-    $('progressText').textContent = 'Download failed.';
-    stopSpinner();
-    $('nextStatus').textContent = 'Model could not load: ' + genError;
-    $('chatStatus').textContent = 'Model could not load: ' + genError + ' — the chat needs it. Reload the page to try again.';
-    $('vecStatus').textContent = 'Model could not load, so the vectors cannot be read: ' + genError;
-    $('pcaStatus').textContent = 'Model could not load, so nothing is plotted — no made-up points.';
+    setDot('weightsDot', 'failed');
+    setBadge('weightsBadge', 'Trained weights — failed to load: ' + e.message);
+    $('nextStatus').textContent = 'The trained weights could not load, so prediction is off. The live learner below still works. ' + e.message;
+    $('chatStatus').textContent = 'The trained weights could not load. ' + e.message;
+    $('fwdDisplay').textContent = 'The trained weights could not load. ' + e.message;
   }
 }
 
-// ---------- model numbers (computed live from the config) ----------
-function paramCount(cfg) {
-  const H = cfg.hidden_size, V = cfg.vocab_size, L = cfg.num_hidden_layers;
-  const heads = cfg.num_attention_heads, kvHeads = cfg.num_key_value_heads;
-  const headDim = H / heads, kvDim = kvHeads * headDim, I = cfg.intermediate_size;
-  const embed = V * H; // tied with the output head: counted once
-  const attn = H * H + H * kvDim + H * kvDim + H * H + 2 * headDim; // q, k, v, o + q/k norms
-  const mlp = 3 * H * I; // gate, up, down
-  const norms = 2 * H;
-  const perLayer = attn + mlp + norms;
-  return { embed, attn, mlp, norms, perLayer, total: embed + L * perLayer + H };
-}
-function renderModelStats() {
-  const cfg = modelConfig;
-  const p = paramCount(cfg);
-  const el = $('modelStats');
-  el.innerHTML =
-    stat('Layers', cfg.num_hidden_layers) +
-    stat('Hidden size', cfg.hidden_size) +
-    stat('Attention heads', cfg.num_attention_heads + ' (KV: ' + cfg.num_key_value_heads + ')') +
-    stat('Vocabulary', cfg.vocab_size.toLocaleString()) +
-    stat('Context window', cfg.max_position_embeddings.toLocaleString() + ' tokens') +
-    stat('Parameters', '≈ ' + (p.total / 1e6).toFixed(0) + ' million');
-  $('embedDimLabel').textContent = cfg.hidden_size;
-  function stat(k, v) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
-  buildLayerList();
-}
-function layerNumbers(cfg) {
-  const p = paramCount(cfg);
-  return { attn: p.attn, mlp: p.mlp, norms: p.norms, total: p.perLayer };
-}
-function buildLayerList() {
-  const cfg = modelConfig;
-  const list = $('layerList');
-  list.innerHTML = '';
-  for (let i = 0; i < cfg.num_hidden_layers; i++) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = 'Layer ' + (i + 1);
-    b.addEventListener('click', () => showLayer(i, b));
-    list.appendChild(b);
+async function loadTrainRecord() {
+  try {
+    const res = await fetch('train-loss.json');
+    if (!res.ok) throw new Error('train-loss.json: HTTP ' + res.status);
+    TRAIN_REC = await res.json();
+    renderPreStats();
+    drawPreLoss();
+    const el = $('dataStats');
+    if (el && TRAIN_REC.corpusTokens) {
+      el.textContent = TRAIN_REC.corpusTokens.toLocaleString() + ' words of Simple Wikipedia' +
+        (TRAIN_REC.articles ? ' (' + TRAIN_REC.articles.toLocaleString() + ' articles)' : '');
+    }
+  } catch (e) {
+    const el = $('preStats');
+    if (el) el.textContent = 'The training record could not load. ' + e.message;
   }
-  showLayer(0, list.querySelector('button'));
-}
-function showLayer(i, btn) {
-  document.querySelectorAll('#layerList button').forEach((x) => x.classList.toggle('active', x === btn));
-  const cfg = modelConfig;
-  const n = layerNumbers(cfg);
-  $('layerDetail').innerHTML =
-    '<b>Layer ' + (i + 1) + ' of ' + cfg.num_hidden_layers + '</b> — identical in shape to every other layer; only the weights differ.' +
-    '<div class="row"><span>Attention (14 heads × 64, KV heads 2)</span><b>' + n.attn.toLocaleString() + ' weights</b></div>' +
-    '<div class="row"><span>Feed-forward (896 → 4,864 → 896, SiLU)</span><b>' + n.mlp.toLocaleString() + ' weights</b></div>' +
-    '<div class="row"><span>Normalisation</span><b>' + n.norms.toLocaleString() + ' weights</b></div>' +
-    '<div class="row"><span><b>Total for this layer</b></span><b>' + n.total.toLocaleString() + ' weights</b></div>' +
-    '<div class="row"><span>Numbers per token passing through</span><b>' + cfg.hidden_size + '</b></div>';
 }
 
-// ---------- STEP 1: tokens ----------
-function tokenizeText(text) {
-  return tokenizer(text, { return_tensor: false });
+async function loadDemoSlice() {
+  try {
+    const res = await fetch('demo-slice.txt');
+    if (!res.ok) throw new Error('demo-slice.txt: HTTP ' + res.status);
+    const text = await res.text();
+    initDemo(text);
+  } catch (e) {
+    const el = $('trainExamples');
+    if (el) el.textContent = 'The training slice could not load, so the live learner cannot start. ' + e.message;
+  }
 }
-function tokenIds(text) {
-  const out = tokenizeText(text);
-  return out.input_ids.map((x) => Number(x));
-}
+
+// ---------- STEP 1: tokens (the small model's own word tokenizer) ----------
 function runTokenizerDemo() {
-  if (!tokenizerReady) return;
-  const text = $('tokInput').value || 'Hello world';
-  const ids = tokenIds(text);
-  const chips = $('tokenChips');
-  chips.innerHTML = '';
-  ids.forEach((id) => {
-    const piece = tokenizer.decode([id]);
-    const chip = document.createElement('span');
-    chip.className = 'token-chip';
-    chip.innerHTML = '<b>' + esc(piece) + '</b><span class="tid">#' + id + '</span>';
-    chips.appendChild(chip);
-  });
-  $('tokStatus').textContent = ids.length + (ids.length === 1 ? ' token' : ' tokens') + ' — the model sees these pieces, not whole words.';
+  const text = $('tokInput').value;
+  const ids = R.tokenizeWords(text, wordToId, 3);
+  const words = String(text).toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [];
+  const chips = words.map((w, i) => {
+    const id = ids[i];
+    const known = wordToId.has(w);
+    return '<span class="token-chip"><b>' + esc(w) + '</b><span class="tid">#' + id + (known ? '' : ' &lt;unk&gt;') + '</span></span>';
+  }).join('');
+  $('tokenChips').innerHTML = chips || '<span style="color:#9aa0b0">Type some words above.</span>';
+  const unk = words.filter((w) => !wordToId.has(w));
+  $('tokStatus').textContent = words.length + ' word' + (words.length === 1 ? '' : 's') + ' → ' + ids.length + ' tokens. Vocabulary: ' + V.toLocaleString() + ' words.' +
+    (unk.length ? ' ' + unk.length + ' word' + (unk.length === 1 ? '' : 's') + ' not in the top 10,000 → <unk>: ' + unk.map((w) => '“' + w + '”').join(', ') : ' Every word is in the top 10,000.');
 }
 function buildTokExamples() {
-  const wrap = $('tokExamples');
-  wrap.innerHTML = '';
-  ['king', 'queen', 'unbelievable', 'Hello world', '2 + 2 = ?'].forEach((t) => {
+  const ex = ['The quick brown fox', 'I love my dog', 'supercalifragilisticexpialidocious', 'What is the capital of France'];
+  $('tokExamples').innerHTML = '';
+  ex.forEach((t) => {
     const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = t;
+    b.textContent = '“' + t + '”';
     b.addEventListener('click', () => { $('tokInput').value = t; runTokenizerDemo(); });
-    wrap.appendChild(b);
+    $('tokExamples').appendChild(b);
   });
 }
 
-// ---------- STEP 2: real embedding vectors ----------
-const PCA_WORDS = ['king', 'queen', 'man', 'woman', 'dog', 'cat', 'Paris', 'France',
-  'water', 'computer', 'sun', 'moon', 'star', 'earth', 'music', 'book', 'car',
-  'tree', 'bird', 'fish', 'happy', 'red', 'doctor', 'apple', 'love', 'war', 'peace'];
-const COS_PAIRS = [['king', 'queen'], ['man', 'woman'], ['dog', 'cat'], ['Paris', 'France'], ['king', 'dog'], ['king', 'Paris']];
-let embedCache = null; // {words, ids, vectors, cosines, pca}
-let embedRunning = false;
-
-// --- minimal ONNX protobuf reader (only what the header needs) ---
-function makeReader(buf, start, end) {
-  let p = start;
-  return {
-    get pos() { return p; },
-    varint() {
-      let r = 0, s = 0;
-      while (p < end) { const b = buf[p++]; r |= (b & 0x7f) << s; if (!(b & 0x80)) break; s += 7; if (s > 35) r = r + (b & 0x7f) * Math.pow(2, s - 7); }
-      return r >>> 0;
-    },
-    bytes() {
-      const len = this.varint();
-      const startB = p;
-      p += len;
-      return { start: startB, len };
-    },
-    field() {
-      if (p >= end) return null;
-      const tag = this.varint();
-      if (tag === 0) return null;
-      return { field: tag >> 3, wire: tag & 7 };
-    },
-    skip(wire) {
-      if (wire === 0) this.varint();
-      else if (wire === 2) { const l = this.varint(); p += l; }
-      else if (wire === 5) p += 4;
-      else if (wire === 1) p += 8;
-    },
-  };
-}
-function parseTensorProto(buf, start, end) {
-  const r = makeReader(buf, start, end);
-  const t = { name: '', dataType: 0, dims: [], rawStart: 0, rawLen: 0 };
-  let f;
-  while ((f = r.field())) {
-    if (f.wire === 0) {
-      const v = r.varint();
-      if (f.field === 1) t.dims.push(v); // dims are stored as UNPACKED varints here
-      else if (f.field === 2) t.dataType = v;
-    } else if (f.wire === 2) {
-      const b = r.bytes();
-      if (f.field === 1) {
-        const rr = makeReader(buf, b.start, b.start + b.len);
-        while (rr.pos < b.start + b.len) t.dims.push(rr.varint());
-      } else if (f.field === 8) {
-        t.name = new TextDecoder().decode(buf.subarray(b.start, b.start + b.len));
-      } else if (f.field === 9) {
-        t.rawStart = b.start; t.rawLen = b.len; break; // raw bytes follow; header is enough
-      }
-    } else r.skip(f.wire);
-  }
-  return t;
-}
-async function fetchRange(url, start, len) {
-  const res = await fetch(url, { headers: { Range: 'bytes=' + start + '-' + (start + len - 1) } });
-  if (!res.ok && res.status !== 206) throw new Error('Range fetch failed: HTTP ' + res.status);
-  const ab = await res.arrayBuffer();
-  return { buf: new Uint8Array(ab), url: res.url };
-}
-async function findEmbedTable(fileUrl) {
-  const head = await fetchRange(fileUrl, 0, 8 * 1024 * 1024);
-  const buf = head.buf;
-  const r = makeReader(buf, 0, buf.length);
-  let graphStart = 0, graphLen = 0, f;
-  while ((f = r.field())) {
-    if (f.field === 7 && f.wire === 2) { const b = r.bytes(); graphStart = b.start; graphLen = b.len; break; }
-    else r.skip(f.wire);
-  }
-  if (!graphStart) throw new Error('Could not find the graph in the model file.');
-  const g = makeReader(buf, graphStart, Math.min(graphStart + graphLen, buf.length));
-  let gf;
-  while ((gf = g.field())) {
-    if (gf.field === 5 && gf.wire === 2) {
-      const b = g.bytes();
-      if (b.start >= buf.length) break;
-      const t = parseTensorProto(buf, b.start, Math.min(b.start + b.len, buf.length));
-      if (t.name === 'model.embed_tokens.weight') return { table: t, finalUrl: head.url };
-    } else g.skip(gf.wire);
-  }
-  throw new Error('Embedding table (model.embed_tokens.weight) not found in the model file.');
-}
-function fp16ToFloat(h) {
-  const s = (h & 0x8000) ? -1 : 1;
-  const e = (h >> 10) & 0x1f;
-  const m = h & 0x3ff;
-  if (e === 0) return s * Math.pow(2, -14) * (m / 1024);
-  if (e === 31) return m ? NaN : s * Infinity;
-  return s * Math.pow(2, e - 15) * (1 + m / 1024);
-}
-async function readEmbedRows(url, table, ids, dim) {
-  const bytesPer = table.dataType === 1 ? 4 : 2;
-  const rows = [];
-  for (const id of ids) {
-    const start = table.rawStart + id * dim * bytesPer;
-    const { buf } = await fetchRange(url, start, dim * bytesPer);
-    const row = new Float32Array(dim);
-    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-    for (let i = 0; i < dim; i++) row[i] = table.dataType === 1 ? dv.getFloat32(i * 4, true) : fp16ToFloat(dv.getUint16(i * 2, true));
-    rows.push(row);
-  }
-  return rows;
-}
+// ---------- STEP 2: vectors (PCA + cosine, ported from v3) ----------
 function cosine(a, b) {
   let dot = 0, na = 0, nb = 0;
   for (let i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-  return dot / (Math.sqrt(na) * Math.sqrt(nb) || 1);
+  return dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-12);
 }
-function pca2d(vectors) {
+// PCA to k components (generalised: the 3D plot uses k=3). Real maths:
+// centre the vectors, take the covariance, and find the top-k directions
+// of variation by power iteration + deflation. Returns one k-number point
+// per word. The components are the directions the vectors vary most in.
+function pcaK(vectors, k) {
   const n = vectors.length, d = vectors[0].length;
   const mean = new Float64Array(d);
-  for (const v of vectors) for (let i = 0; i < d; i++) mean[i] += v[i] / n;
-  const X = vectors.map((v) => { const r = new Float32Array(d); for (let i = 0; i < d; i++) r[i] = v[i] - mean[i]; return r; });
-  // Gram matrix of the centered vectors
-  const G = [];
-  for (let i = 0; i < n; i++) G.push(new Float64Array(n));
-  for (let i = 0; i < n; i++) {
-    for (let j = i; j < n; j++) {
-      let s = 0;
-      for (let k = 0; k < d; k++) s += X[i][k] * X[j][k];
-      G[i][j] = s; G[j][i] = s;
-    }
+  vectors.forEach((v) => { for (let i = 0; i < d; i++) mean[i] += v[i] / n; });
+  const X = vectors.map((v) => { const r = new Float64Array(d); for (let i = 0; i < d; i++) r[i] = v[i] - mean[i]; return r; });
+  let C = new Float64Array(d * d);
+  for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) {
+    let s = 0;
+    for (let m = 0; m < n; m++) s += X[m][i] * X[m][j];
+    C[i * d + j] = s / n;
   }
   function powerIter(M, seed) {
-    let u = new Float64Array(n);
-    let rng = mulberry32(seed);
-    for (let i = 0; i < n; i++) u[i] = rng() - 0.5;
-    let lam = 0;
+    const rng = R.mulberry32(seed);
+    let v = new Float64Array(d);
+    for (let i = 0; i < d; i++) v[i] = rng() * 2 - 1;
     for (let it = 0; it < 200; it++) {
-      const w = new Float64Array(n);
-      for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += M[i][j] * u[j]; w[i] = s; }
-      let norm = 0; for (let i = 0; i < n; i++) norm += w[i] * w[i];
+      const w = new Float64Array(d);
+      for (let i = 0; i < d; i++) { let s = 0; for (let j = 0; j < d; j++) s += M[i * d + j] * v[j]; w[i] = s; }
+      let norm = 0;
+      for (let i = 0; i < d; i++) norm += w[i] * w[i];
       norm = Math.sqrt(norm) || 1;
-      let change = 0;
-      for (let i = 0; i < n; i++) { const nu = w[i] / norm; change = Math.max(change, Math.abs(nu - u[i])); u[i] = nu; }
-      let num = 0; for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += M[i][j] * u[j]; num += u[i] * s; }
-      lam = num;
-      if (change < 1e-9) break;
+      for (let i = 0; i < d; i++) v[i] = w[i] / norm;
     }
-    return { u, lam };
+    return v;
   }
-  const c1 = powerIter(G, 42);
-  const G2 = G.map((row, i) => { const r = new Float64Array(n); for (let j = 0; j < n; j++) r[j] = row[j] - c1.lam * c1.u[i] * c1.u[j]; return r; });
-  const c2 = powerIter(G2, 7);
-  const s1 = Math.sqrt(Math.max(0, c1.lam)), s2 = Math.sqrt(Math.max(0, c2.lam));
-  return X.map((_, i) => [s1 * c1.u[i], s2 * c2.u[i]]);
+  const comps = [];
+  for (let c = 0; c < k; c++) {
+    const v = powerIter(C, 7 + c * 14);
+    comps.push(v);
+    // Rayleigh quotient (the variance along v), then deflate C.
+    let lam = 0;
+    for (let i = 0; i < d; i++) { let t = 0; for (let j = 0; j < d; j++) t += C[i * d + j] * v[j]; lam += v[i] * t; }
+    const C2 = new Float64Array(d * d);
+    for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) C2[i * d + j] = C[i * d + j] - lam * v[i] * v[j];
+    C = C2;
+  }
+  return X.map((x) => comps.map((v) => {
+    let s = 0;
+    for (let i = 0; i < d; i++) s += x[i] * v[i];
+    return s;
+  }));
+}
+// Scale each PCA axis to unit spread across the words, so the cloud is
+// readable (the first component is naturally much bigger than the third).
+// This is a display scaling only — the cosine numbers are computed from
+// the full 64 numbers and are unaffected.
+function normalizeAxes(pts) {
+  const k = pts[0].length;
+  const out = pts.map((p) => p.slice());
+  for (let a = 0; a < k; a++) {
+    let mean = 0;
+    out.forEach((p) => { mean += p[a] / out.length; });
+    let sd = 0;
+    out.forEach((p) => { sd += (p[a] - mean) * (p[a] - mean) / out.length; });
+    sd = Math.sqrt(sd) || 1;
+    out.forEach((p) => { p[a] = (p[a] - mean) / sd; });
+  }
+  return out;
 }
 function drawHeatmap(canvas, row) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  let mx = 0; for (let i = 0; i < row.length; i++) mx = Math.max(mx, Math.abs(row[i]));
+  const n = row.length, cw = W / n;
+  let mx = 0;
+  for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(row[i]));
   mx = mx || 1;
-  const cw = W / row.length;
-  for (let i = 0; i < row.length; i++) {
+  for (let i = 0; i < n; i++) {
     const v = row[i] / mx;
-    ctx.fillStyle = v >= 0 ? 'rgba(255,' + Math.round(120 + 120 * (1 - v)) + ',60,' + (0.25 + 0.75 * v) + ')'
-                            : 'rgba(60,140,255,' + (0.25 + 0.75 * (-v)) + ')';
-    ctx.fillRect(i * cw, 0, Math.ceil(cw), H);
+    ctx.fillStyle = v >= 0 ? 'rgba(47,111,237,' + (0.15 + 0.85 * v) + ')' : 'rgba(239,83,80,' + (0.15 + 0.85 * -v) + ')';
+    ctx.fillRect(i * cw, 0, cw - 1, H);
   }
 }
-function drawPca(canvas, pts, labels) {
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
+// --- 3D vector graph (Step 2) ---
+// The small model's real embeddings, reduced to 3 numbers by PCA, drawn
+// as arrows from the origin in three dimensions. Vanilla canvas 3D:
+// rotate the points, project with a little perspective, draw. No library,
+// no WebGL — the scene is 28 arrows, so a plain canvas stays smooth on a
+// phone and the page never waits on a download.
+const VIEW3D = { yaw: 0.6, pitch: 0.35, selA: 'king', selB: 'queen', showAnalogy: false, analogyStep: 0 };
+const GRAPH3D_F = 8; // focal length, in units of the plot radius
+
+function project3d(p, W, H) {
+  const [x, y, z] = p;
+  const cy1 = Math.cos(VIEW3D.yaw), sy1 = Math.sin(VIEW3D.yaw);
+  const x1 = x * cy1 + z * sy1, z1 = -x * sy1 + z * cy1, y1 = y;
+  const cp = Math.cos(VIEW3D.pitch), sp = Math.sin(VIEW3D.pitch);
+  const y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp, x2 = x1;
+  const s = GRAPH3D_F / (GRAPH3D_F + z2);
+  const scale = Math.min(W, H) * 0.16;
+  return [W / 2 + x2 * scale * s, H / 2 - y2 * scale * s, z2, s];
+}
+
+function draw3d() {
+  const cv = $('graph3dCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
   ctx.clearRect(0, 0, W, H);
-  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-  pts.forEach((p) => { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); });
-  const pad = 44;
-  const sx = (x) => pad + ((x - minX) / ((maxX - minX) || 1)) * (W - 2 * pad);
-  const sy = (y) => H - pad - ((y - minY) / ((maxY - minY) || 1)) * (H - 2 * pad);
-  ctx.strokeStyle = '#2b3242'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(pad, H - pad); ctx.lineTo(W - pad, H - pad); ctx.moveTo(pad, pad); ctx.lineTo(pad, H - pad); ctx.stroke();
-  ctx.fillStyle = '#7d8394'; ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText('first direction (most spread)', W / 2 - 90, H - 12);
-  ctx.save(); ctx.translate(14, H / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('second direction', -45, 0); ctx.restore();
-  const colors = ['#2f6fed', '#7be3a8', '#ffb37b', '#ef5350', '#c084fc', '#f472b6'];
-  pts.forEach((p, i) => {
-    ctx.fillStyle = colors[i % colors.length];
-    ctx.beginPath(); ctx.arc(sx(p[0]), sy(p[1]), 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e8eaf0'; ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.fillText(labels[i], sx(p[0]) + 9, sy(p[1]) + 4);
+  ctx.fillStyle = '#10131a';
+  ctx.fillRect(0, 0, W, H);
+  if (!pcaCache.pts3) {
+    ctx.fillStyle = '#9aa0b0';
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('The live learner has not started yet — scroll a little and it begins.', W / 2, H / 2);
+    return;
+  }
+  const pts = pcaCache.pts3, labels = pcaCache.labels;
+  const origin = project3d([0, 0, 0], W, H);
+  const ox = origin[0], oy = origin[1];
+  // Faint PC axes through the origin, so the rotation has something to hold onto.
+  const axes = [[1, 0, 0, 'PC1'], [0, 1, 0, 'PC2'], [0, 0, 1, 'PC3']];
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  axes.forEach(([ax, ay, az, name]) => {
+    const p1 = project3d([-2.2 * ax, -2.2 * ay, -2.2 * az], W, H);
+    const p2 = project3d([2.2 * ax, 2.2 * ay, 2.2 * az], W, H);
+    ctx.strokeStyle = '#232a36';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+    ctx.fillStyle = '#5b6474';
+    ctx.fillText(name, p2[0], p2[1] - 4);
+  });
+  // Centre cross.
+  ctx.strokeStyle = '#2c3340';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ox - 6, oy); ctx.lineTo(ox + 6, oy); ctx.moveTo(ox, oy - 6); ctx.lineTo(ox, oy + 6); ctx.stroke();
+  ctx.fillStyle = '#9aa0b0';
+  ctx.fillText('centre', ox, oy + 20);
+  // Projected tips, for drawing + depth sorting.
+  const tips = pts.map((p) => project3d(p, W, H));
+  // Connecting lines: pairs whose vectors point nearly the same way.
+  (pcaCache.links || []).forEach(({ i, j }) => {
+    ctx.strokeStyle = 'rgba(255, 179, 123, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(tips[i][0], tips[i][1]); ctx.lineTo(tips[j][0], tips[j][1]); ctx.stroke();
+  });
+  // Arrows, far to near so the near ones draw on top (larger z2 = farther).
+  const order = pts.map((_, i) => i).sort((a, b) => tips[b][2] - tips[a][2]);
+  order.forEach((i) => {
+    const [x, y] = tips[i];
+    const isA = labels[i] === VIEW3D.selA, isB = labels[i] === VIEW3D.selB;
+    const col = isA ? '#2f6fed' : isB ? '#7be3a8' : '#5b8def';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = (isA || isB) ? 3 : 1.5;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(x, y); ctx.stroke();
+    const ang = Math.atan2(y - oy, x - ox);
+    const ah = isA || isB ? 10 : 7;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - ah * Math.cos(ang - 0.45), y - ah * Math.sin(ang - 0.45));
+    ctx.lineTo(x - ah * Math.cos(ang + 0.45), y - ah * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+  });
+  // The arc between the two picked words, in 3D: interpolate along the
+  // great circle between their directions, at a radius inside the arrows.
+  const ia = labels.indexOf(VIEW3D.selA), ib = labels.indexOf(VIEW3D.selB);
+  if (ia >= 0 && ib >= 0 && ia !== ib) {
+    const a = pts[ia], b = pts[ib];
+    const na = Math.hypot(a[0], a[1], a[2]) || 1, nb = Math.hypot(b[0], b[1], b[2]) || 1;
+    const ua = [a[0] / na, a[1] / na, a[2] / na], ub = [b[0] / nb, b[1] / nb, b[2] / nb];
+    const dot = Math.max(-1, Math.min(1, ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2]));
+    const ang = Math.acos(dot);
+    if (ang > 0.05) {
+      const r = 0.55 * Math.min(na, nb);
+      const sinA = Math.sin(ang);
+      ctx.strokeStyle = '#ffb37b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let t = 0; t <= 20; t++) {
+        const f = t / 20;
+        const w1 = Math.sin((1 - f) * ang) / sinA, w2 = Math.sin(f * ang) / sinA;
+        const p = [r * (w1 * ua[0] + w2 * ub[0]), r * (w1 * ua[1] + w2 * ub[1]), r * (w1 * ua[2] + w2 * ub[2])];
+        const q = project3d(p, W, H);
+        if (t === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+      }
+      ctx.stroke();
+    }
+  }
+  // The analogy path: king, minus man, plus woman — where it really lands.
+  // The flattening (PCA) is linear, so this path is exactly the flattened
+  // version of the real 64-number arithmetic.
+  if (VIEW3D.showAnalogy && VIEW3D.analogyStep >= 1) {
+    const ik = labels.indexOf(ANALOGY_WORDS.a), im = labels.indexOf(ANALOGY_WORDS.b),
+      iw = labels.indexOf(ANALOGY_WORDS.c), iq = labels.indexOf(ANALOGY_WORDS.d);
+    if (ik >= 0 && im >= 0 && iw >= 0 && iq >= 0) {
+      const P0 = pts[ik];
+      const P1 = [P0[0] - pts[im][0], P0[1] - pts[im][1], P0[2] - pts[im][2]];
+      const P2 = [P1[0] + pts[iw][0], P1[1] + pts[iw][1], P1[2] + pts[iw][2]];
+      const q0 = project3d(P0, W, H), q1 = project3d(P1, W, H), q2 = project3d(P2, W, H);
+      const qt = tips[iq];
+      // Step 1: minus man.
+      ctx.strokeStyle = '#ffb37b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke();
+      ctx.fillStyle = '#ffb37b'; ctx.font = '11px system-ui, sans-serif';
+      ctx.fillText('1 · − man', (q0[0] + q1[0]) / 2 + 6, (q0[1] + q1[1]) / 2 - 4);
+      if (VIEW3D.analogyStep >= 2) {
+        // Step 2: plus woman.
+        ctx.strokeStyle = '#7be3a8'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(q1[0], q1[1]); ctx.lineTo(q2[0], q2[1]); ctx.stroke();
+        ctx.fillStyle = '#7be3a8';
+        ctx.fillText('2 · + woman', (q1[0] + q2[0]) / 2 + 6, (q1[1] + q2[1]) / 2 - 4);
+        // The result marker.
+        ctx.fillStyle = '#ffb37b';
+        ctx.beginPath(); ctx.arc(q2[0], q2[1], 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#10131a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(q2[0], q2[1], 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#e8eaf0'; ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.fillText('king − man + woman', q2[0] + 9, q2[1] - 6);
+        // Dashed line from the result to the queen tip, with the real cosine.
+        const r = ANALOGY_RESULT || computeAnalogy();
+        ctx.strokeStyle = 'rgba(232, 234, 240, 0.6)'; ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(q2[0], q2[1]); ctx.lineTo(qt[0], qt[1]); ctx.stroke();
+        ctx.setLineDash([]);
+        if (r) {
+          ctx.fillStyle = '#9aa0b0'; ctx.font = '11px system-ui, sans-serif';
+          ctx.fillText('cos to queen: ' + fmt(r.cosToD, 3), (q2[0] + qt[0]) / 2 + 6, (q2[1] + qt[1]) / 2 - 4);
+        }
+      }
+    }
+  }
+  // Labels on top, so they stay readable.
+  ctx.font = '12px system-ui, sans-serif';
+  order.forEach((i) => {
+    const [x, y] = tips[i];
+    const isA = labels[i] === VIEW3D.selA, isB = labels[i] === VIEW3D.selB;
+    ctx.fillStyle = (isA || isB) ? '#ffffff' : '#e8eaf0';
+    ctx.fillText(labels[i], x, y - 8);
   });
 }
-async function computeStep2() {
-  if (embedCache || embedRunning || !modelReady) return;
-  embedRunning = true;
-  $('vecStatus').textContent = 'Reading the embedding table out of the model file…';
-  $('pcaStatus').textContent = 'Reading the vectors, then reducing them to 2D with real PCA…';
-  try {
-    const dim = modelConfig.hidden_size;
-    const fileUrl = 'https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/onnx/' + embedFileName;
-    const { table, finalUrl } = await findEmbedTable(fileUrl);
-    if (table.dataType !== 1 && table.dataType !== 10) throw new Error('Embedding table dtype ' + table.dataType + ' (expected fp32 or fp16).');
-    if (table.dims[1] !== dim) throw new Error('Embedding table width ' + table.dims[1] + ' does not match hidden size ' + dim + '.');
-    // Keep only words the tokenizer encodes as exactly one token.
-    const words = [], ids = [];
-    for (const w of PCA_WORDS) {
-      const t = tokenIds(w);
-      if (t.length === 1) { words.push(w); ids.push(t[0]); }
-      if (words.length >= 20) break;
-    }
-    const vectors = await readEmbedRows(finalUrl, table, ids, dim);
-    const cosines = COS_PAIRS.map(([a, b]) => {
-      const ia = words.indexOf(a), ib = words.indexOf(b);
-      return { a, b, v: (ia >= 0 && ib >= 0) ? cosine(vectors[ia], vectors[ib]) : null };
-    });
-    const pts = pca2d(vectors);
-    embedCache = { words, ids, vectors, cosines, pts };
-    $('vecStatus').textContent = 'Read ' + words.length + ' real vectors (' + dim + ' numbers each) from the model file. Tap a word to see its vector.';
-    buildWordChips();
-    showVector(0);
-    drawPca($('pcaCanvas'), pts, words);
-    $('pcaStatus').textContent = 'Every dot is a real vector from the real model, reduced to 2D by real PCA. Words that mean similar things sit near each other.';
-    const cl = $('cosineList');
-    cl.innerHTML = '';
-    cosines.forEach((c) => {
-      const row = document.createElement('div');
-      row.className = 'cos-row';
-      row.innerHTML = '<span>' + c.a + ' ↔ ' + c.b + '</span><span class="val">' + (c.v === null ? '—' : fmt(c.v, 3)) + '</span>';
-      cl.appendChild(row);
-    });
-  } catch (e) {
-    $('vecStatus').textContent = 'Could not read the embedding table: ' + ((e && e.message) || e) + ' — no made-up vectors are shown.';
-    $('pcaStatus').textContent = 'The plot could not be made: ' + ((e && e.message) || e);
+
+function setup3d() {
+  const cv = $('graph3dCanvas');
+  if (!cv) return;
+  cv.style.touchAction = 'none';
+  let dragging = false, lx = 0, ly = 0;
+  cv.addEventListener('pointerdown', (e) => {
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    VIEW3D.yaw += (e.clientX - lx) * 0.01;
+    VIEW3D.pitch = Math.max(-1.2, Math.min(1.2, VIEW3D.pitch + (e.clientY - ly) * 0.01));
+    lx = e.clientX; ly = e.clientY;
+    draw3d();
+  });
+  const end = () => { dragging = false; };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  const reset = $('graph3dReset');
+  if (reset) reset.addEventListener('click', () => { VIEW3D.yaw = 0.6; VIEW3D.pitch = 0.35; draw3d(); });
+}
+let pcaCache = { step: -1, pts3: null, labels: null, links: null };
+function computeStep2() {
+  // The plot shows the LIVE learner's embeddings — they start random and
+  // cluster as it trains. Recompute only when it has trained more.
+  if (!DEMO_READY || !DEMO) return;
+  if (pcaCache.step === DEMO.steps) return;
+  pcaCache.step = DEMO.steps;
+  const We = DEMO.rnn.params.We;
+  const vecs = PLOT_WORDS.map((w) => {
+    const id = wordToId.get(w);
+    return Array.from(We.slice(id * R.E, id * R.E + R.E));
+  });
+  const pts3 = normalizeAxes(pcaK(vecs, 3));
+  pcaCache.pts3 = pts3; pcaCache.labels = PLOT_WORDS.slice();
+  // Connecting words: pairs whose vectors point nearly the same way
+  // (cosine similarity above 0.35, from the full 64 numbers). They form
+  // as the geometry forms — at the start there are none.
+  const links = [];
+  for (let i = 0; i < PLOT_WORDS.length; i++) for (let j = i + 1; j < PLOT_WORDS.length; j++) {
+    if (cosine(vecs[i], vecs[j]) > 0.35) links.push({ i, j });
   }
-  embedRunning = false;
+  pcaCache.links = links;
+  draw3d();
+  drawMatrix();
+  const pairs = [['king', 'queen'], ['paris', 'france'], ['king', 'dog'], ['cat', 'dog'], ['sun', 'moon'], ['bread', 'cheese']];
+  $('cosineList').innerHTML = pairs.map(([a, b]) => {
+    const va = Array.from(We.slice(wordToId.get(a) * R.E, wordToId.get(a) * R.E + R.E));
+    const vb = Array.from(We.slice(wordToId.get(b) * R.E, wordToId.get(b) * R.E + R.E));
+    return '<div class="cos-row"><span>“' + a + '” ↔ “' + b + '”</span><span class="val">' + fmt(cosine(va, vb), 3) + '</span></div>';
+  }).join('');
+  const gs = $('graph3dStatus');
+  if (gs) gs.textContent = 'Live learner embeddings after ' + DEMO.steps + ' training steps (' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' words fed). ' +
+    (links.length ? links.length + ' connecting line' + (links.length === 1 ? '' : 's') + ' — pairs whose arrows point together.' : 'No connecting lines yet — the geometry has not formed. Keep scrolling and training.') +
+    ' Drag to turn the graph around.';
+  drawRawTable();
+  renderAngle();
+  renderSimHeatmap();
+  // The analogy number moves as the model trains, too.
+  if (VIEW3D.showAnalogy) renderAnalogy();
+  // Keep the tapped word's heatmap in sync if one is selected.
+  if (pcaCache.word) showVector(pcaCache.word);
 }
 function buildWordChips() {
-  const wrap = $('wordChips');
-  wrap.innerHTML = '';
-  embedCache.words.forEach((w, i) => {
+  const el = $('wordChips');
+  el.innerHTML = '';
+  PLOT_WORDS.slice(0, 12).forEach((w) => {
     const b = document.createElement('button');
-    b.type = 'button';
     b.textContent = w;
-    if (i === 0) b.classList.add('active');
-    b.addEventListener('click', () => {
-      wrap.querySelectorAll('button').forEach((x) => x.classList.remove('active'));
-      b.classList.add('active');
-      showVector(i);
-    });
-    wrap.appendChild(b);
+    b.addEventListener('click', () => showVector(w));
+    el.appendChild(b);
   });
 }
-function showVector(i) {
-  if (!embedCache) return;
-  const v = embedCache.vectors[i];
-  const w = embedCache.words[i];
-  drawHeatmap($('vecCanvas'), v);
-  let mn = 1e9, mx = -1e9, sum = 0;
-  for (let k = 0; k < v.length; k++) { mn = Math.min(mn, v[k]); mx = Math.max(mx, v[k]); sum += v[k]; }
-  const first = Array.from(v.slice(0, 6)).map((x) => fmt(x, 4)).join(', ');
-  $('vecReadout').textContent = '“' + w + '” = token #' + embedCache.ids[i] + ' → ' + v.length + ' numbers. First six: ' + first + ' … min ' + fmt(mn, 3) + ', max ' + fmt(mx, 3) + ', mean ' + fmt(sum / v.length, 4) + '.';
+function showVector(word) {
+  pcaCache.word = word;
+  document.querySelectorAll('#wordChips button').forEach((b) => b.classList.toggle('active', b.textContent === word));
+  if (!DEMO_READY || !DEMO) { $('vecStatus').textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  const id = wordToId.get(word);
+  const row = Array.from(DEMO.rnn.params.We.slice(id * R.E, id * R.E + R.E));
+  drawHeatmap($('vecCanvas'), row);
+  const mx = Math.max(...row.map(Math.abs));
+  $('vecReadout').textContent = '“' + word + '” as ' + R.E + ' numbers (live learner, step ' + DEMO.steps + ') — first 6: ' +
+    row.slice(0, 6).map((v) => fmt(v, 2)).join(', ') + ' · largest magnitude: ' + fmt(mx, 2);
+  $('vecStatus').textContent = 'Blue = positive, red = negative. These numbers move a little on every training step.';
+}
+
+// ---------- the raw table: real embedding rows, in table (vocab) order ----------
+// Same words as the plot, but sorted by their ID in the table — so similar
+// words are scattered through it. The point is the contrast: the table's
+// order means nothing; the geometry (the arrows below) is where meaning lives.
+function drawRawTable() {
+  const cv = $('rawCanvas');
+  if (!cv || !DEMO_READY) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const We = DEMO.rnn.params.We;
+  const rows = PLOT_WORDS.slice(0, 12).map((w) => ({ w, id: wordToId.get(w) })).sort((a, b) => a.id - b.id);
+  const labelW = 130, top = 8, rowH = (H - top - 8) / rows.length, cellW = (W - labelW - 8) / R.E;
+  let mx = 0;
+  rows.forEach(({ id }) => { for (let i = 0; i < R.E; i++) mx = Math.max(mx, Math.abs(We[id * R.E + i])); });
+  mx = mx || 1;
+  rows.forEach(({ w, id }, r) => {
+    const y = top + r * rowH;
+    ctx.fillStyle = '#e8eaf0'; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(w + '  #' + id, 4, y + rowH / 2 + 4);
+    for (let i = 0; i < R.E; i++) {
+      const v = We[id * R.E + i] / mx;
+      ctx.fillStyle = v >= 0 ? 'rgba(47,111,237,' + (0.15 + 0.85 * v) + ')' : 'rgba(239,83,80,' + (0.15 + 0.85 * -v) + ')';
+      ctx.fillRect(labelW + i * cellW, y + 2, cellW - 1, rowH - 4);
+    }
+  });
+  const el = $('rawStatus');
+  if (el) el.textContent = 'Real rows of the embedding table, in table order (by word ID), after ' + DEMO.steps + ' training steps. “king” and “queen” are far apart in the table — but point together in the plot below. Blue = positive, red = negative.';
+}
+
+// ---------- the full matrix: every row is a stripe, every column an axis ----------
+// The embedding table as it really is: 10,004 rows (one stripe per word) ×
+// 64 columns (one axis per column). Each row is one horizontal stripe of
+// coloured cells, one cell per axis; reading across a stripe gives the
+// word's whole vector — one number per axis. Rendered on canvas (one
+// ImageData pixel per sampled row × axis), so 10,004 rows stay fast on a
+// phone. Every pixel is one real learned number.
+const MATRIX = { labelW: 84, headerH: 18, selRow: null, off: null };
+function renderMatrixShape() {
+  const shapeEl = $('matrixShape'), arithEl = $('matrixArith');
+  if (!shapeEl || !arithEl) return;
+  const tableNums = V * R.E;
+  const total = R.paramCount(V);
+  const pct = (100 * tableNums / total).toFixed(1);
+  shapeEl.textContent = V.toLocaleString() + ' × ' + R.E;
+  arithEl.innerHTML =
+    '<div class="row"><span>Rows = vocabulary — one row (one stripe) per word</span><b>' + V.toLocaleString() + '</b></div>' +
+    '<div class="row"><span>Columns = axes — one axis (one feature) per column, Axis 1 … Axis ' + R.E + '</span><b>' + R.E + '</b></div>' +
+    '<div class="row"><span>Numbers in the table = ' + V.toLocaleString() + ' × ' + R.E + '</span><b>' + tableNums.toLocaleString() + '</b></div>' +
+    '<div class="row"><span>Numbers in the whole model</span><b>' + total.toLocaleString() + '</b></div>' +
+    '<div class="row"><span>The table is this much of the model</span><b>' + pct + '%</b></div>' +
+    '<div style="color:#9aa0b0;font-size:0.85rem;margin-top:6px">A word’s vector is one full row across all ' + R.E + ' axes — reading across a stripe gives the word’s whole vector. The other ' + (total - tableNums).toLocaleString() + ' numbers are the recurrent layer and the biases. The table is nearly the whole model — that is why its geometry matters so much.</div>';
+}
+function drawMatrix() {
+  const cv = $('matrixCanvas');
+  if (!cv || !DEMO_READY) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const labelW = MATRIX.labelW, headerH = MATRIX.headerH;
+  const hw = W - labelW, hh = H - headerH;
+  const We = DEMO.rnn.params.We;
+  // One pixel per (sampled row, axis): each display row samples one real
+  // table row, so every pixel is one real learned number.
+  if (!MATRIX.off) { MATRIX.off = document.createElement('canvas'); MATRIX.off.width = R.E; MATRIX.off.height = hh; }
+  const octx = MATRIX.off.getContext('2d');
+  const img = octx.createImageData(R.E, hh);
+  let mx = 0;
+  for (let y = 0; y < hh; y++) {
+    const row = Math.floor((y / hh) * V);
+    for (let c = 0; c < R.E; c++) mx = Math.max(mx, Math.abs(We[row * R.E + c]));
+  }
+  mx = mx || 1;
+  for (let y = 0; y < hh; y++) {
+    const row = Math.floor((y / hh) * V);
+    for (let c = 0; c < R.E; c++) {
+      const v = We[row * R.E + c] / mx;
+      const o = (y * R.E + c) * 4;
+      if (v >= 0) { img.data[o] = 47; img.data[o + 1] = 111; img.data[o + 2] = 237; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * v)); }
+      else { img.data[o] = 239; img.data[o + 1] = 83; img.data[o + 2] = 80; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * -v)); }
+    }
+  }
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#10131a';
+  ctx.fillRect(0, 0, W, H);
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(MATRIX.off, labelW, headerH, hw, hh);
+  // Axis labels along the top: each column is one axis in the learned
+  // semantic space — Axis 1, Axis 2, and so on.
+  ctx.fillStyle = '#9aa0b0';
+  ctx.font = '10px system-ui, sans-serif';
+  [1, 16, 32, 48, 64].forEach((a) => {
+    const x = labelW + ((a - 0.5) / R.E) * hw;
+    ctx.textAlign = a === 1 ? 'left' : a === 64 ? 'right' : 'center';
+    ctx.fillText('Axis ' + a, a === 1 ? labelW + 2 : a === 64 ? W - 2 : x, 12);
+  });
+  // Landmark rows, labelled on the left so you can see where words sit.
+  ctx.textAlign = 'left';
+  ctx.font = '10px system-ui, sans-serif';
+  ['the', 'king', 'queen', 'dog', 'cat', 'paris', 'water', 'sun'].forEach((w) => {
+    const id = wordToId.get(w);
+    if (id === undefined) return;
+    const y = headerH + Math.floor((id / V) * hh);
+    ctx.strokeStyle = '#5b8def';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(labelW - 6, y); ctx.lineTo(labelW, y); ctx.stroke();
+    ctx.fillStyle = '#e8eaf0';
+    ctx.fillText(w, 2, y + 3);
+  });
+  // The tapped stripe, highlighted across the full width.
+  if (MATRIX.selRow !== null) {
+    const y = headerH + Math.floor((MATRIX.selRow / V) * hh);
+    ctx.strokeStyle = '#7be3a8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(labelW + 1, y - 1, hw - 2, 3);
+  }
+}
+function setupMatrixTap() {
+  const cv = $('matrixCanvas');
+  if (!cv) return;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!DEMO_READY || !DEMO) return;
+    const rect = cv.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (cv.width / rect.width);
+    const y = (e.clientY - rect.top) * (cv.height / rect.height);
+    const labelW = MATRIX.labelW, headerH = MATRIX.headerH;
+    if (x < labelW || y < headerH) return;
+    const axis = Math.min(R.E - 1, Math.floor(((x - labelW) / (cv.width - labelW)) * R.E));
+    const row = Math.min(V - 1, Math.floor(((y - headerH) / (cv.height - headerH)) * V));
+    const word = VOCAB[row];
+    const We = DEMO.rnn.params.We;
+    const val = We[row * R.E + axis];
+    MATRIX.selRow = row;
+    drawMatrix();
+    $('matrixReadout').textContent = 'Row #' + row + ' (“' + word + '”), Axis ' + (axis + 1) + ' = ' + fmt(val, 3) + '. That is one learned number in the table — one number on one axis. The whole stripe below is the word “' + word + '”: one number per axis.';
+    const nums = [];
+    for (let i = 0; i < R.E; i++) nums.push('<span title="Axis ' + (i + 1) + ' = ' + fmt(We[row * R.E + i], 3) + '">' + fmt(We[row * R.E + i], 2) + '</span>');
+    $('matrixDetail').innerHTML =
+      '<b>This whole stripe is the word “' + word + '” — one number per axis.</b>' +
+      '<div class="matrix-nums">' + nums.join('') + '</div>' +
+      '<div class="matrix-detail-note">Row #' + row + ' of the table. Axis 1 is the first number, Axis 64 the last. The same stripe, enlarged, is under “One word, up close”.</div>';
+    // Link it to the rest of Step 2: the word's stripe, and the 3D view.
+    showVector(word);
+    if (PLOT_WORDS.includes(word)) {
+      $('angleA').value = word;
+      renderAngle();
+    }
+  });
+}
+
+// ---------- interactive angle: pick two words, see the angle between them ----------
+function buildAnglePickers() {
+  const a = $('angleA'), b = $('angleB');
+  if (!a || !b) return;
+  PLOT_WORDS.forEach((w) => {
+    const o1 = document.createElement('option'); o1.value = w; o1.textContent = w; a.appendChild(o1);
+    const o2 = document.createElement('option'); o2.value = w; o2.textContent = w; b.appendChild(o2);
+  });
+  a.value = 'king'; b.value = 'queen';
+  a.addEventListener('change', renderAngle);
+  b.addEventListener('change', renderAngle);
+}
+function renderAngle() {
+  const mathEl = $('angleMath');
+  if (!mathEl) return;
+  if (!DEMO_READY || !DEMO) { mathEl.textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  const wa = $('angleA').value, wb = $('angleB').value;
+  const We = DEMO.rnn.params.We;
+  const va = Array.from(We.slice(wordToId.get(wa) * R.E, wordToId.get(wa) * R.E + R.E));
+  const vb = Array.from(We.slice(wordToId.get(wb) * R.E, wordToId.get(wb) * R.E + R.E));
+  // Dot product, component by component — the maths that builds correlation.
+  let dot = 0, na = 0, nb = 0;
+  const firstProds = [];
+  for (let i = 0; i < R.E; i++) {
+    const prod = va[i] * vb[i];
+    dot += prod; na += va[i] * va[i]; nb += vb[i] * vb[i];
+    if (i < 6) firstProds.push(fmt(va[i], 2) + '×' + fmt(vb[i], 2) + '=' + fmt(prod, 3));
+  }
+  na = Math.sqrt(na); nb = Math.sqrt(nb);
+  const cos = dot / (na * nb + 1e-12);
+  const angleDeg = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+  // Euclidean distance — the gap between the two arrow tips.
+  let dist2 = 0;
+  for (let i = 0; i < R.E; i++) dist2 += (va[i] - vb[i]) * (va[i] - vb[i]);
+  const dist = Math.sqrt(dist2);
+  // Three measures, side by side — each one computed from all 64 numbers.
+  // No single column decides any of them.
+  const mEl = $('measures');
+  if (mEl) {
+    mEl.innerHTML =
+      '<div class="measure-box"><div class="num">' + fmt(cos, 3) + '</div><div class="lbl">Cosine similarity</div><div class="sub">the angle — direction only. 1 = same way, 0 = unrelated.</div></div>' +
+      '<div class="measure-box"><div class="num">' + fmt(dot, 3) + '</div><div class="lbl">Dot product</div><div class="sub">direction × length — the raw component-by-component sum.</div></div>' +
+      '<div class="measure-box"><div class="num">' + fmt(dist, 3) + '</div><div class="lbl">Euclidean distance</div><div class="sub">the gap between the arrow tips. Smaller = closer together.</div></div>';
+  }
+  // Light up the two arrows in the 3D graph, with the arc between them.
+  VIEW3D.selA = wa; VIEW3D.selB = wb;
+  draw3d();
+  mathEl.innerHTML =
+    '<div class="row"><span>Dot product — multiply component by component, add them up</span><b>' + fmt(dot, 3) + '</b></div>' +
+    '<div style="color:#9aa0b0;font-size:0.85rem;margin:2px 0 6px">First 6 of the 64 products: ' + esc(firstProds.join(' · ')) + ' · … (58 more) → sum ' + fmt(dot, 3) + '</div>' +
+    '<div class="row"><span>Length of “' + esc(wa) + '” (|A|)</span><b>' + fmt(na, 3) + '</b></div>' +
+    '<div class="row"><span>Length of “' + esc(wb) + '” (|B|)</span><b>' + fmt(nb, 3) + '</b></div>' +
+    '<div class="row"><span>Cosine similarity = dot ÷ (|A| × |B|)</span><b>' + fmt(cos, 3) + '</b></div>' +
+    '<div class="row"><span>Angle between the arrows = arccos(cosine)</span><b>' + fmt(angleDeg, 1) + '°</b></div>' +
+    '<div style="color:#9aa0b0;font-size:0.85rem;margin-top:6px">' + (cos > 0.5 ? 'A small angle — these words point nearly the same way. That is what “similar” means to a model.' : cos > 0.1 ? 'A medium angle — somewhat related, but pointing in different directions.' : 'A wide angle — these words point in different directions. To the model, they are unrelated.') + ' The angle in degrees is exact (from the full 64 numbers); the arc in the 3D graph is a flattened view (three directions out of 64, axes scaled), so it is approximate.</div>';
+}
+
+// ---------- the famous analogy: king - man + woman ≈ queen ----------
+// Computed from the model's ACTUAL vectors — never staged. If the small
+// model's analogy is weak, the number says so.
+const ANALOGY_WORDS = { a: 'king', b: 'man', c: 'woman', d: 'queen' };
+let ANALOGY_RESULT = null;
+function getVec(word) {
+  const id = wordToId.get(word);
+  return Array.from(DEMO.rnn.params.We.slice(id * R.E, id * R.E + R.E));
+}
+function computeAnalogy() {
+  if (!DEMO_READY || !DEMO) return null;
+  const va = getVec(ANALOGY_WORDS.a), vb = getVec(ANALOGY_WORDS.b),
+    vc = getVec(ANALOGY_WORDS.c), vd = getVec(ANALOGY_WORDS.d);
+  const res = va.map((v, i) => v - vb[i] + vc[i]);
+  const cosToD = cosine(res, vd);
+  // Where does the result really land? Its nearest words, from the real vectors.
+  const nearest = PLOT_WORDS.map((w) => ({ w, c: cosine(res, getVec(w)) }))
+    .sort((x, y) => y.c - x.c).slice(0, 3);
+  ANALOGY_RESULT = { res, cosToD, nearest };
+  return ANALOGY_RESULT;
+}
+function renderAnalogy() {
+  const el = $('analogyMath');
+  if (!el) return;
+  if (!VIEW3D.showAnalogy) { el.textContent = 'Turn the analogy on to see where it really lands.'; return; }
+  const r = computeAnalogy();
+  if (!r) { el.textContent = 'The live learner has not started yet — scroll a little and it begins.'; return; }
+  const verdict = r.cosToD > 0.5
+    ? 'It lands close to queen — the model has learned the analogy.'
+    : r.cosToD > 0.2
+      ? 'It lands part-way toward queen — the analogy is forming, but it is not there yet.'
+      : 'It lands far from queen — the small model has not learned this analogy yet. That is a real result, not a failure of the page: watch the number as it trains.';
+  el.innerHTML =
+    '<div class="row"><span>king − man + woman, compared with queen (cosine)</span><b>' + fmt(r.cosToD, 3) + '</b></div>' +
+    '<div style="color:#9aa0b0;font-size:0.85rem;margin:2px 0 6px">Closest words to where the result lands: ' + r.nearest.map((n) => '“' + esc(n.w) + '” ' + fmt(n.c, 3)).join(' · ') + '</div>' +
+    '<div style="color:#9aa0b0;font-size:0.85rem;margin-top:6px">' + verdict + '</div>';
+}
+function toggleAnalogy() {
+  if (!DEMO_READY || !DEMO) {
+    $('analogyMath').textContent = 'The live learner has not started yet — scroll a little and it begins.';
+    return;
+  }
+  VIEW3D.showAnalogy = !VIEW3D.showAnalogy;
+  const btn = $('analogyBtn');
+  if (btn) btn.textContent = VIEW3D.showAnalogy ? 'Hide the king − man + woman analogy' : 'Show the king − man + woman analogy';
+  if (!VIEW3D.showAnalogy) { VIEW3D.analogyStep = 0; renderAnalogy(); draw3d(); return; }
+  // Drawn step by step: the king arrow, then − man, then + woman.
+  VIEW3D.analogyStep = 1;
+  renderAnalogy();
+  draw3d();
+  setTimeout(() => { if (VIEW3D.showAnalogy) { VIEW3D.analogyStep = 2; draw3d(); } }, 700);
+}
+
+// ---------- similarity heatmap: cosine between every pair, as a grid ----------
+const HEAT_WORDS = ['king', 'queen', 'man', 'woman', 'dog', 'cat'];
+function renderSimHeatmap() {
+  const el = $('simHeatmap');
+  if (!el || !DEMO_READY || !DEMO) return;
+  const We = DEMO.rnn.params.We;
+  const vecs = HEAT_WORDS.map((w) => Array.from(We.slice(wordToId.get(w) * R.E, wordToId.get(w) * R.E + R.E)));
+  let html = '<table class="sim-table"><tr><th></th>' + HEAT_WORDS.map((w) => '<th>' + esc(w) + '</th>').join('') + '</tr>';
+  for (let i = 0; i < HEAT_WORDS.length; i++) {
+    html += '<tr><th>' + esc(HEAT_WORDS[i]) + '</th>';
+    for (let j = 0; j < HEAT_WORDS.length; j++) {
+      const c = cosine(vecs[i], vecs[j]);
+      const bg = c >= 0
+        ? 'rgba(123,227,168,' + (0.08 + 0.75 * c) + ')'
+        : 'rgba(239,83,80,' + (0.08 + 0.75 * -c) + ')';
+      html += '<td style="background:' + bg + '">' + fmt(c, 2) + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</table><div class="vec-status">Green = arrows point together (similar) · red = arrows point apart. Recomputed live as the learner trains — watch the green blocks form.</div>';
+  el.innerHTML = html;
+}
+
+// ---------- STEP 3: the network (3 layers) ----------
+function renderModelStats() {
+  const total = R.paramCount(V);
+  const rows = [
+    ['Vocabulary', V.toLocaleString() + ' words'],
+    ['Embedding size', R.E + ' numbers'],
+    ['Hidden state', R.H + ' numbers'],
+    ['Layers', '3'],
+    ['Total weights', total.toLocaleString()],
+  ];
+  $('modelStats').innerHTML = rows.map(([k, v]) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>').join('');
+}
+function layerNumbers() {
+  return [
+    { name: '1 · Embedding', what: 'Looks up each word → 64 numbers', weights: V * R.E, detail: 'One row per word: ' + V.toLocaleString() + ' rows × ' + R.E + ' numbers = ' + (V * R.E).toLocaleString() + ' weights. This table IS the model’s knowledge of what words mean — it starts random and is learned.' },
+    { name: '2 · Recurrent (hidden)', what: 'Carries the memory: 64 numbers, updated each word', weights: R.E * R.H + R.H * R.H + R.H, detail: 'Word → hidden: ' + R.E + '×' + R.H + ' = ' + (R.E * R.H).toLocaleString() + ' weights. Hidden → hidden (the memory loop): ' + R.H + '×' + R.H + ' = ' + (R.H * R.H).toLocaleString() + ' weights. Bias: ' + R.H + '. Total ' + (R.E * R.H + R.H * R.H + R.H).toLocaleString() + '.' },
+    { name: '3 · Output', what: 'Scores every word as the next word', weights: V, detail: 'The output reuses the embedding table (tied weights — the same table that turns a word into numbers also scores it as a next word), plus one bias per word: ' + V.toLocaleString() + ' biases. Total weights in the whole model: ' + R.paramCount(V).toLocaleString() + '.' },
+  ];
+}
+function buildLayerList() {
+  const layers = layerNumbers();
+  const el = $('layerList');
+  el.innerHTML = '';
+  layers.forEach((L, i) => {
+    const b = document.createElement('button');
+    b.textContent = L.name;
+    b.addEventListener('click', () => showLayer(i, b));
+    el.appendChild(b);
+  });
+}
+function showLayer(i, btn) {
+  document.querySelectorAll('#layerList button').forEach((b) => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const L = layerNumbers()[i];
+  $('layerDetail').innerHTML = '<b>' + L.name + '</b> — ' + esc(L.what) +
+    '<div class="row"><span>Weights in this layer</span><b>' + L.weights.toLocaleString() + '</b></div>' +
+    '<div style="margin-top:6px;color:#9aa0b0">' + esc(L.detail) + '</div>';
+}
+function renderFwdDisplay() {
+  if (!PRE_READY) return;
+  const prompt = 'the capital of france is';
+  const ids = R.tokenizeWords(prompt, wordToId, 3);
+  const { probs, h } = R.nextProbsFull(PRE, ids);
+  const idx = Array.from({ length: probs.length }, (_, i) => i).sort((a, b) => probs[b] - probs[a]).slice(0, 5);
+  const rows = idx.map((i) => '<div class="row"><span>“' + esc(VOCAB[i]) + '”</span><b>' + (probs[i] * 100).toFixed(1) + '%</b></div>').join('');
+  $('fwdDisplay').innerHTML = 'After reading “' + prompt + '”, the hidden state’s first 6 numbers are <b>' +
+    Array.from(h.slice(0, 6)).map((v) => fmt(v, 2)).join(', ') + '</b> and the top guesses for the next word are:' + rows;
 }
 
 // ---------- STEP 3½: the math behind a node (live) ----------
-const NODE_DEFAULTS = { x: [0.8, -0.4, 0.6], w: [0.9, -1.2, 0.5], b: 0.2 };
 function sigmoid(z) { return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))); }
+const NODE = { x: [0.8, 0.6, 0.5], w: [0.9, 0.8, 0.6], b: 0.2 };
 function buildNodeSliders() {
-  const wrap = $('nodeSliders');
-  wrap.innerHTML = '';
-  const mk = (label, min, max, step, value, key, idx) => {
+  const el = $('nodeSliders');
+  el.innerHTML = '';
+  const mk = (label, key, idx, min, max, step) => {
     const row = document.createElement('div');
     row.className = 'slider-row';
-    row.innerHTML = '<label>' + label + '</label>';
-    const input = document.createElement('input');
-    input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = value;
-    const out = document.createElement('output');
-    out.textContent = fmt(value, 2);
-    input.addEventListener('input', () => {
-      NODE_DEFAULTS[key][idx] = parseFloat(input.value);
-      out.textContent = fmt(input.value, 2);
-      updateNodeMath();
-    });
-    if (key === 'b') input.addEventListener('input', () => {
-      NODE_DEFAULTS.b = parseFloat(input.value);
-      out.textContent = fmt(input.value, 2);
-      updateNodeMath();
-    });
-    row.appendChild(input);
-    row.appendChild(out);
-    wrap.appendChild(row);
+    row.innerHTML = '<label>' + label + '</label><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + NODE[key][idx] + '"><output>' + fmt(NODE[key][idx], 2) + '</output>';
+    const input = row.querySelector('input');
+    input.addEventListener('input', () => { NODE[key][idx] = parseFloat(input.value); row.querySelector('output').textContent = fmt(NODE[key][idx], 2); updateNodeMath(); });
+    el.appendChild(row);
   };
-  NODE_DEFAULTS.x.forEach((v, i) => mk('Input ' + (i + 1), -1, 1, 0.05, v, 'x', i));
-  NODE_DEFAULTS.w.forEach((v, i) => mk('Weight ' + (i + 1), -2, 2, 0.05, v, 'w', i));
-  mk('Bias', -2, 2, 0.05, NODE_DEFAULTS.b, 'b', 0);
+  for (let i = 0; i < 3; i++) mk('input ' + (i + 1), 'x', i, -1, 1, 0.05);
+  for (let i = 0; i < 3; i++) mk('weight ' + (i + 1), 'w', i, -1, 1, 0.05);
+  const brow = document.createElement('div');
+  brow.className = 'slider-row';
+  brow.innerHTML = '<label>bias</label><input type="range" min="-1" max="1" step="0.05" value="' + NODE.b + '"><output>' + fmt(NODE.b, 2) + '</output>';
+  brow.querySelector('input').addEventListener('input', (e) => { NODE.b = parseFloat(e.target.value); brow.querySelector('output').textContent = fmt(NODE.b, 2); updateNodeMath(); });
+  el.appendChild(brow);
+  updateNodeMath();
 }
 function updateNodeMath() {
-  const { x, w, b } = NODE_DEFAULTS;
-  const products = x.map((xi, i) => xi * w[i]);
-  const sum = products.reduce((a, c) => a + c, 0);
-  const z = sum + b;
+  const prods = NODE.x.map((x, i) => x * NODE.w[i]);
+  const sum = prods.reduce((a, b) => a + b, 0);
+  const z = sum + NODE.b;
   const out = sigmoid(z);
-  const rows = products.map((p, i) =>
-    '<div class="row"><span>Input ' + (i + 1) + ' × Weight ' + (i + 1) + ' = ' + fmt(x[i], 2) + ' × ' + fmt(w[i], 2) + '</span><b>' + fmt(p, 3) + '</b></div>').join('') +
-    '<div class="row"><span>Sum of the products</span><b>' + fmt(sum, 3) + '</b></div>' +
-    '<div class="row"><span>Sum + bias (' + fmt(b, 2) + ')</span><b>' + fmt(z, 3) + '</b></div>' +
-    '<div class="row"><span>Sigmoid(' + fmt(z, 3) + ') — squashed to 0…1</span><b>' + fmt(out, 3) + '</b></div>';
-  $('nodeSteps').innerHTML = rows;
-  $('nodeOut').innerHTML = 'Final output: <b>' + fmt(out, 3) + '</b> — that is how strongly this node fires.';
+  $('nodeSteps').innerHTML =
+    prods.map((p, i) => '<div class="row"><span>input ' + (i + 1) + ' × weight ' + (i + 1) + ' (' + fmt(NODE.x[i], 2) + ' × ' + fmt(NODE.w[i], 2) + ')</span><b>' + fmt(p, 3) + '</b></div>').join('') +
+    '<div class="row"><span>add them up</span><b>' + fmt(sum, 3) + '</b></div>' +
+    '<div class="row"><span>+ bias (' + fmt(NODE.b, 2) + ')</span><b>' + fmt(z, 3) + '</b></div>' +
+    '<div class="row"><span>through the sigmoid (activation)</span><b>' + fmt(out, 3) + '</b></div>';
+  $('nodeOut').innerHTML = 'The node fires with strength <b>' + fmt(out, 3) + '</b> (0 = silent, 1 = fully on).';
   drawSigmoid($('actCanvas'), z, out);
 }
 function drawSigmoid(canvas, z, out) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  const x0 = 30, x1 = W - 12, y0 = 12, y1 = H - 24;
-  const X = (v) => x0 + ((v + 6) / 12) * (x1 - x0);
-  const Y = (v) => y1 - v * (y1 - y0);
-  ctx.strokeStyle = '#2b3242'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(x0, Y(0.5)); ctx.lineTo(x1, Y(0.5)); ctx.stroke();
+  ctx.strokeStyle = '#333a48'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
   ctx.strokeStyle = '#2f6fed'; ctx.lineWidth = 2;
   ctx.beginPath();
-  for (let px = x0; px <= x1; px += 2) {
-    const v = -6 + ((px - x0) / (x1 - x0)) * 12;
-    const y = Y(sigmoid(v));
-    if (px === x0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
+  for (let px = 0; px <= W; px++) {
+    const zz = -6 + (px / W) * 12;
+    const y = H - 14 - sigmoid(zz) * (H - 28);
+    if (px === 0) ctx.moveTo(px, y); else ctx.lineTo(px, y);
   }
   ctx.stroke();
+  const px = ((z + 6) / 12) * W, py = H - 14 - out * (H - 28);
   ctx.fillStyle = '#7be3a8';
-  ctx.beginPath(); ctx.arc(X(Math.max(-6, Math.min(6, z))), Y(out), 6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7d8394'; ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText('sigmoid curve — input ' + fmt(z, 2) + ' → output ' + fmt(out, 3), x0, H - 6);
+  ctx.beginPath(); ctx.arc(Math.max(4, Math.min(W - 4, px)), py, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#9aa0b0'; ctx.font = '11px system-ui, sans-serif';
+  ctx.fillText('z = ' + fmt(z, 2) + ' → fires ' + fmt(out, 3), 8, 14);
 }
 
-// ---------- STEP 4: a real tiny network, trained live ----------
-// The small model's job: a MINI version of the Wikipedia brain — but real.
-// It learns ~119 simple facts (question -> answer) and answers questions
-// from its weights. No lookup, no retrieval, no facts file at test time:
-// the training corpus below is used ONLY to train it (and to check it).
-// At test time it generates words from its weights, one at a time —
-// exactly like the big model, at tiny scale.
-// Architecture: a word-level RNN language model, written by hand in plain JS
-// (embedding -> recurrent hidden state -> next-word probabilities).
-// Next-token prediction, cross-entropy loss, backprop through time, Adam.
-const CORPUS = [
-  // planets
-  ['what planet is called the red planet ?', 'mars'],
-  ['what is the largest planet ?', 'jupiter'],
-  ['what planet is closest to the sun ?', 'mercury'],
-  ['what is the hottest planet ?', 'venus'],
-  ['what planet has big rings ?', 'saturn'],
-  ['what planet do we live on ?', 'earth'],
-  ['what is the smallest planet ?', 'mercury'],
-  ['what planet is farthest from the sun ?', 'neptune'],
-  ['what planet is known as the blue planet ?', 'earth'],
-  ['what planet has the great red spot ?', 'jupiter'],
-  ['how many planets are in our solar system ?', 'eight'],
-  ['what is the fourth planet from the sun ?', 'mars'],
-  ['what planet is called the morning star ?', 'venus'],
-  ['what planet spins on its side ?', 'uranus'],
-  ['what is the coldest planet ?', 'neptune'],
-  ['what planet is red ?', 'mars'],
-  ['what planet has the most moons ?', 'saturn'],
-  ['what do we call the star at the center of our solar system ?', 'the sun'],
-  // animals
-  ['what animal says moo ?', 'a cow'],
-  ['what do cows eat ?', 'grass'],
-  ['what is the fastest land animal ?', 'a cheetah'],
-  ['what is the biggest land animal ?', 'an elephant'],
-  ['what do bees make ?', 'honey'],
-  ['what animal barks ?', 'a dog'],
-  ['what animal meows ?', 'a cat'],
-  ['what do birds do in the sky ?', 'fly'],
-  ['what animal gives us milk ?', 'a cow'],
-  ['what do chickens lay ?', 'eggs'],
-  ['what animal has a long trunk ?', 'an elephant'],
-  ['what animal is known as mans best friend ?', 'a dog'],
-  ['what do caterpillars turn into ?', 'butterflies'],
-  ['what animal lives in water and has fins ?', 'a fish'],
-  ['what do frogs eat ?', 'flies'],
-  ['what animal has black and white stripes ?', 'a zebra'],
-  ['what is a baby dog called ?', 'a puppy'],
-  ['what is a baby cat called ?', 'a kitten'],
-  ['what animal has a shell ?', 'a turtle'],
-  ['what do spiders make ?', 'webs'],
-  ['what animal sleeps upside down ?', 'a bat'],
-  ['what do penguins eat ?', 'fish'],
-  ['what animal is the king of the jungle ?', 'a lion'],
-  ['what do horses eat ?', 'hay'],
-  ['what animal hops ?', 'a kangaroo'],
-  ['what do monkeys eat ?', 'bananas'],
-  ['what animal has a long neck ?', 'a giraffe'],
-  ['what do bears eat ?', 'fish'],
-  ['what animal quacks ?', 'a duck'],
-  ['what do owls do at night ?', 'hunt'],
-  ['what animal has eight legs ?', 'a spider'],
-  ['what do sheep give us ?', 'wool'],
-  // everyday things
-  ['what do we drink when we are thirsty ?', 'water'],
-  ['what do we use to write ?', 'a pen'],
-  ['how many days are in a week ?', 'seven'],
-  ['what color is the sky ?', 'blue'],
-  ['what do we sleep in ?', 'a bed'],
-  ['what do we use to cut paper ?', 'scissors'],
-  ['how many legs does a table have ?', 'four'],
-  ['what do we wear on our feet ?', 'shoes'],
-  ['what do we eat with a spoon ?', 'soup'],
-  ['what do we use to tell the time ?', 'a clock'],
-  ['what do we brush our teeth with ?', 'a toothbrush'],
-  ['how many months are in a year ?', 'twelve'],
-  ['what do we sit on ?', 'a chair'],
-  ['what do we read ?', 'a book'],
-  ['what do we use to open a door ?', 'a key'],
-  ['what color is grass ?', 'green'],
-  ['what do we do with a ball ?', 'kick it'],
-  ['what do we wear when it rains ?', 'a coat'],
-  ['how many fingers do we have on one hand ?', 'five'],
-  ['what do we use to wash our hands ?', 'soap'],
-  ['what do we eat for breakfast ?', 'cereal'],
-  ['what do we put on bread ?', 'butter'],
-  ['what do we use to see in the dark ?', 'a flashlight'],
-  ['what is the opposite of hot ?', 'cold'],
-  ['what is the opposite of big ?', 'small'],
-  ['what do we call a house for a dog ?', 'a kennel'],
-  ['what do we use to clean the floor ?', 'a broom'],
-  ['what do we wear on our head ?', 'a hat'],
-  ['how many wheels does a car have ?', 'four'],
-  ['what do we use to take a photo ?', 'a camera'],
-  // food
-  ['what fruit is yellow ?', 'a banana'],
-  ['what fruit is red ?', 'an apple'],
-  ['what is made from milk ?', 'cheese'],
-  ['what do we put on toast ?', 'jam'],
-  ['what vegetable makes you cry ?', 'an onion'],
-  ['what fruit grows on a tree ?', 'an apple'],
-  ['what do we drink in the morning ?', 'coffee'],
-  ['what is bread made from ?', 'flour'],
-  ['what fruit is orange ?', 'an orange'],
-  ['what do we eat on a birthday ?', 'cake'],
-  ['what vegetable is orange ?', 'a carrot'],
-  ['what do we put on a sandwich ?', 'cheese'],
-  ['what fruit has a peel ?', 'a banana'],
-  ['what do we make from eggs ?', 'an omelette'],
-  ['what do we drink from a cow ?', 'milk'],
-  ['what is sweet and made by bees ?', 'honey'],
-  ['what fruit is small and red ?', 'a cherry'],
-  ['what do we eat with rice ?', 'chicken'],
-  ['what vegetable is green ?', 'broccoli'],
-  ['what do we bake in an oven ?', 'bread'],
-  // nature and geography
-  ['what is the largest ocean ?', 'the pacific ocean'],
-  ['what falls from clouds ?', 'rain'],
-  ['what star gives us light ?', 'the sun'],
-  ['what do we call a big body of water ?', 'an ocean'],
-  ['what season comes after winter ?', 'spring'],
-  ['what season is the coldest ?', 'winter'],
-  ['what do trees give us ?', 'oxygen'],
-  ['what is frozen water called ?', 'ice'],
-  ['what do we call water falling from the sky ?', 'rain'],
-  ['what is the tallest mountain on earth ?', 'mount everest'],
-  ['what do we see in the sky at night ?', 'stars'],
-  ['what makes plants grow ?', 'sunlight'],
-  ['what do we call a river that flows into the sea ?', 'a stream'],
-  ['what is the largest desert ?', 'the sahara desert'],
-  ['what do fish live in ?', 'water'],
-  ['what makes the wind blow ?', 'air'],
-  ['what do we call the top of a mountain ?', 'a peak'],
-  ['how many continents are there ?', 'seven'],
-  ['what is the longest river ?', 'the nile'],
-];
-const SAMPLE_Q = 'what planet is called the red planet ?';
-const SAMPLE_A = 'mars';
-const CHECK_IDX = [0, 3, 9, 18, 20, 25, 31, 40, 45, 51, 55, 60, 70, 80, 85, 95, 101, 105, 111, 118];
-const EMB = 16, HID = 64, RNN_BATCH = 16;
-// Learning rate with a step decay, verified in Node: 0.02 learns fast at
-// first (86% by step 250, 100% by 500), then 0.005 from step 400 so the
-// weights settle instead of bouncing around. A constant 0.02 diverges after
-// ~600 steps (accuracy falls back to ~50%); this schedule holds 100%.
-function rnnLr(step) { return step <= 400 ? 0.02 : 0.005; }
-
-function buildVocab(corpus) {
-  const words = new Map();
-  const add = (w) => { if (!words.has(w)) words.set(w, words.size); };
-  ['<pad>', '<bos>', '<sep>', '<eos>', '<unk>'].forEach(add);
-  corpus.forEach(([q, a]) => { q.split(' ').forEach(add); a.split(' ').forEach(add); });
-  return { words, inv: [...words.keys()] };
-}
-function rnnEncode(text, vocab) {
-  return text.split(' ').map((w) => vocab.words.get(w) ?? vocab.words.get('<unk>'));
-}
-function makeRnn(vocabSize, seed) {
-  const rng = mulberry32(seed);
-  const rand = (n, scale) => { const a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = (rng() * 2 - 1) * scale; return a; };
-  const V = vocabSize, E = EMB, H = HID;
-  const params = {
-    We: rand(V * E, 0.5), Wxh: rand(E * H, 1 / Math.sqrt(E)), Whh: rand(H * H, 1 / Math.sqrt(H)),
-    bh: new Float64Array(H), Why: rand(H * V, 1 / Math.sqrt(H)), by: new Float64Array(V),
-  };
-  const adam = {};
-  for (const k of Object.keys(params)) adam[k] = { m: new Float64Array(params[k].length), v: new Float64Array(params[k].length) };
-  return { params, adam, t: 0, V, E, H };
-}
-function zeroGrads(rnn) {
-  const g = {};
-  for (const k of Object.keys(rnn.params)) g[k] = new Float64Array(rnn.params[k].length);
-  return g;
-}
-function rnnForward(rnn, inputIds, targetIds) {
-  const { params: p, H, V, E } = rnn;
-  const T = inputIds.length;
-  const hs = new Float64Array((T + 1) * H);
-  const probs = new Float64Array(T * V);
-  let loss = 0;
-  for (let t = 0; t < T; t++) {
-    const eOff = inputIds[t] * E, hPrev = t * H, hCur = (t + 1) * H;
-    for (let j = 0; j < H; j++) {
-      let s = p.bh[j];
-      for (let i = 0; i < E; i++) s += p.Wxh[i * H + j] * p.We[eOff + i];
-      for (let i = 0; i < H; i++) s += p.Whh[i * H + j] * hs[hPrev + i];
-      hs[hCur + j] = Math.tanh(s);
-    }
-    let mx = -Infinity;
-    const lOff = t * V;
-    for (let k = 0; k < V; k++) {
-      let s = p.by[k];
-      for (let j = 0; j < H; j++) s += p.Why[j * V + k] * hs[hCur + j];
-      if (s > mx) mx = s;
-      probs[lOff + k] = s;
-    }
-    let sum = 0;
-    for (let k = 0; k < V; k++) { const e = Math.exp(probs[lOff + k] - mx); probs[lOff + k] = e; sum += e; }
-    for (let k = 0; k < V; k++) probs[lOff + k] /= sum;
-    loss -= Math.log(Math.max(1e-12, probs[lOff + targetIds[t]]));
-  }
-  return { hs, probs, loss: loss / T, T };
-}
-function rnnBackward(rnn, g, inputIds, targetIds, fwd) {
-  const { params: p, H, V, E } = rnn;
-  const { hs, probs, T } = fwd;
-  const dhNext = new Float64Array(H);
-  for (let t = T - 1; t >= 0; t--) {
-    const hCur = (t + 1) * H, hPrev = t * H, lOff = t * V;
-    const dlogits = new Float64Array(V);
-    for (let k = 0; k < V; k++) dlogits[k] = probs[lOff + k] / T;
-    dlogits[targetIds[t]] -= 1 / T;
-    for (let j = 0; j < H; j++) {
-      const hj = hs[hCur + j];
-      for (let k = 0; k < V; k++) g.Why[j * V + k] += hj * dlogits[k];
-    }
-    for (let k = 0; k < V; k++) g.by[k] += dlogits[k];
-    const dt = new Float64Array(H);
-    for (let j = 0; j < H; j++) {
-      let dh = dhNext[j];
-      for (let k = 0; k < V; k++) dh += p.Why[j * V + k] * dlogits[k];
-      dt[j] = dh * (1 - hs[hCur + j] * hs[hCur + j]);
-    }
-    for (let j = 0; j < H; j++) g.bh[j] += dt[j];
-    const eOff = inputIds[t] * E;
-    for (let i = 0; i < E; i++) {
-      const xi = p.We[eOff + i];
-      for (let j = 0; j < H; j++) g.Wxh[i * H + j] += dt[j] * xi;
-    }
-    for (let i = 0; i < H; i++) {
-      const hp = hs[hPrev + i];
-      for (let j = 0; j < H; j++) g.Whh[i * H + j] += dt[j] * hp;
-    }
-    for (let i = 0; i < E; i++) {
-      let s = 0;
-      for (let j = 0; j < H; j++) s += p.Wxh[i * H + j] * dt[j];
-      g.We[eOff + i] += s;
-    }
-    for (let i = 0; i < H; i++) {
-      let s = 0;
-      for (let j = 0; j < H; j++) s += p.Whh[i * H + j] * dt[j];
-      dhNext[i] = s;
-    }
-  }
-}
-function adamStep(rnn, g, lr) {
-  rnn.t++;
-  const { params: p, adam } = rnn;
-  const b1 = 0.9, b2 = 0.999, eps = 1e-8;
-  const bc1 = 1 - Math.pow(b1, rnn.t), bc2 = 1 - Math.pow(b2, rnn.t);
-  for (const k of Object.keys(p)) {
-    const pk = p[k], gk = g[k], mk = adam[k].m, vk = adam[k].v;
-    for (let i = 0; i < pk.length; i++) {
-      const gi = Math.max(-5, Math.min(5, gk[i]));
-      mk[i] = b1 * mk[i] + (1 - b1) * gi;
-      vk[i] = b2 * vk[i] + (1 - b2) * gi * gi;
-      pk[i] -= lr * (mk[i] / bc1) / (Math.sqrt(vk[i] / bc2) + eps);
-    }
-  }
-}
-function makeSeq(pair, vocab) {
-  const bos = vocab.words.get('<bos>'), sep = vocab.words.get('<sep>'), eos = vocab.words.get('<eos>');
-  const ids = [bos, ...rnnEncode(pair[0], vocab), sep, ...rnnEncode(pair[1], vocab), eos];
-  return { input: ids.slice(0, -1), target: ids.slice(1), ids, pair };
-}
-// Next-word probabilities after a prompt (used by the Guess display).
-function rnnNextProbs(rnn, promptIds) {
-  const { params: p, H, V, E } = rnn;
-  let h = new Float64Array(H);
-  for (const id of promptIds) {
-    const hn = new Float64Array(H);
-    const eOff = id * E;
-    for (let j = 0; j < H; j++) {
-      let s = p.bh[j];
-      for (let i = 0; i < E; i++) s += p.Wxh[i * H + j] * p.We[eOff + i];
-      for (let i = 0; i < H; i++) s += p.Whh[i * H + j] * h[i];
-      hn[j] = Math.tanh(s);
-    }
-    h = hn;
-  }
-  const logits = new Float64Array(V);
-  let mx = -Infinity;
-  for (let k = 0; k < V; k++) {
-    let s = p.by[k];
-    for (let j = 0; j < H; j++) s += p.Why[j * V + k] * h[j];
-    logits[k] = s;
-    if (s > mx) mx = s;
-  }
-  const probs = new Float64Array(V);
-  let sum = 0;
-  for (let k = 0; k < V; k++) { probs[k] = Math.exp(logits[k] - mx); sum += probs[k]; }
-  for (let k = 0; k < V; k++) probs[k] /= sum;
-  return probs;
-}
-// Greedy generation: prompt ids -> answer words until <eos> or 8 tokens.
-function rnnGenerate(rnn, promptIds, vocab, maxNew) {
-  const { params: p, H, V, E } = rnn;
-  let h = new Float64Array(H);
-  const eos = vocab.words.get('<eos>');
-  const feed = (id) => {
-    const hn = new Float64Array(H);
-    const eOff = id * E;
-    for (let j = 0; j < H; j++) {
-      let s = p.bh[j];
-      for (let i = 0; i < E; i++) s += p.Wxh[i * H + j] * p.We[eOff + i];
-      for (let i = 0; i < H; i++) s += p.Whh[i * H + j] * h[i];
-      hn[j] = Math.tanh(s);
-    }
-    h = hn;
-  };
-  const predict = () => {
-    let best = -1, bestVal = -Infinity;
-    for (let k = 0; k < V; k++) {
-      let s = p.by[k];
-      for (let j = 0; j < H; j++) s += p.Why[j * V + k] * h[j];
-      if (s > bestVal) { bestVal = s; best = k; }
-    }
-    return best;
-  };
-  for (const id of promptIds) feed(id);
-  const out = [];
-  for (let n = 0; n < (maxNew || 8); n++) {
-    const id = predict();
-    if (id === eos) break;
-    out.push({ id, word: vocab.inv[id] });
-    feed(id);
-  }
-  return out;
-}
-function rnnAnswer(rnn, vocab, question) {
-  const bos = vocab.words.get('<bos>'), sep = vocab.words.get('<sep>');
-  const prompt = [bos, ...rnnEncode(question, vocab), sep];
-  return rnnGenerate(rnn, prompt, vocab).map((o) => o.word).join(' ');
-}
-
-// ---------- the live training run ----------
-const RNN = {
-  rnn: null, vocab: null, seqs: [], sampleSeq: null,
-  steps: 0, running: false, timer: null, lossHist: [], checkAcc: 0,
-  userPaused: false, lastBatch: [], lastUpdate: null, birth: null, visible: new Set(),
-};
-function rnnParamCount() {
-  const { V, E, H } = RNN.rnn;
-  return V * E + E * H + H * H + H + H * V + V;
-}
-function rnnInit(seed) {
-  RNN.vocab = buildVocab(CORPUS);
-  RNN.seqs = CORPUS.map((pair) => makeSeq(pair, RNN.vocab));
-  RNN.sampleSeq = makeSeq([SAMPLE_Q, SAMPLE_A], RNN.vocab);
-  RNN.rnn = makeRnn(RNN.vocab.words.size, seed);
-  RNN.steps = 0; RNN.lossHist = []; RNN.checkAcc = 0;
-  RNN.lastBatch = []; RNN.lastUpdate = null;
-  rnnCaptureBirth();
-}
-function rnnCaptureBirth() {
-  const rnn = RNN.rnn, vocab = RNN.vocab;
-  const marsId = vocab.words.get('mars');
-  const emb = Array.from(rnn.params.We.slice(marsId * EMB, marsId * EMB + 6)).map((v) => fmt(v, 3));
-  const firstAnswer = rnnAnswer(rnn, vocab, SAMPLE_Q);
-  RNN.birth = { emb, firstAnswer, paramCount: rnnParamCount(), vocabSize: vocab.words.size };
-}
-function rnnTrainStepOnce() {
-  const rnn = RNN.rnn;
-  const marsId = RNN.vocab.words.get('mars');
-  const wBefore = [rnn.params.We[marsId * EMB], rnn.params.Why[0 * rnn.V + marsId], rnn.params.Whh[0]];
-  const lossBefore = rnnForward(rnn, RNN.sampleSeq.input, RNN.sampleSeq.target).loss;
-  const rng = mulberry32(RNN.steps * 7919 + 13);
-  const g = zeroGrads(rnn);
-  let loss = 0;
-  const batch = [];
-  for (let b = 0; b < RNN_BATCH; b++) {
-    const s = RNN.seqs[Math.floor(rng() * RNN.seqs.length)];
-    batch.push(s);
-    const fwd = rnnForward(rnn, s.input, s.target);
-    rnnBackward(rnn, g, s.input, s.target, fwd);
-    loss += fwd.loss;
-  }
-  for (const k of Object.keys(g)) for (let i = 0; i < g[k].length; i++) g[k][i] /= RNN_BATCH;
-  adamStep(rnn, g, rnnLr(RNN.steps));
-  const lossAfter = rnnForward(rnn, RNN.sampleSeq.input, RNN.sampleSeq.target).loss;
-  const wAfter = [rnn.params.We[marsId * EMB], rnn.params.Why[0 * rnn.V + marsId], rnn.params.Whh[0]];
-  RNN.lastUpdate = { wBefore, wAfter, lossBefore, lossAfter, q: batch[0].pair[0], a: batch[0].pair[1] };
-  RNN.lastBatch = batch;
-  RNN.steps++;
-  RNN.lossHist.push(loss / RNN_BATCH);
-}
-// Training loop: run steps in a ~25ms time budget, then yield so the page
-// never freezes — it trains as fast as the device allows.
-function rnnTick() {
-  if (!RNN.running) return;
-  const t0 = performance.now();
-  do { rnnTrainStepOnce(); } while (performance.now() - t0 < 25);
-  renderRnnStats();
-  renderTrainExamples();
-  renderGuessDisplay();
-  renderLossDisplay();
-  renderUpdateDisplay();
-  if (RNN.steps % 20 === 0) drawLoss();
-  if (RNN.steps % 100 === 0) rnnCheckAccuracy();
-  RNN.timer = setTimeout(rnnTick, 16);
-}
-function rnnCheckAccuracy() {
-  let ok = 0;
-  for (const i of CHECK_IDX) {
-    const [q, a] = CORPUS[i];
-    if (rnnAnswer(RNN.rnn, RNN.vocab, q) === a) ok++;
-  }
-  RNN.checkAcc = ok / CHECK_IDX.length;
-  renderRnnStats();
-}
-function renderRnnStats() {
-  const avg = RNN.lossHist.slice(-20).reduce((a, c) => a + c, 0) / Math.max(1, Math.min(20, RNN.lossHist.length));
-  $('trainStats').textContent = 'Steps: ' + RNN.steps + ' · Examples fed: ' + (RNN.steps * RNN_BATCH) + ' · Loss (recent avg): ' + fmt(avg, 3) + ' · Check questions right: ' + Math.round(RNN.checkAcc * CHECK_IDX.length) + ' of ' + CHECK_IDX.length;
-  const rnn = RNN.rnn;
-  const marsId = RNN.vocab.words.get('mars');
-  const emb = Array.from(rnn.params.We.slice(marsId * EMB, marsId * EMB + 4)).map((v) => fmt(v, 2)).join(' ');
-  $('liveWeights').innerHTML = 'Live weights — the word “mars” as 16 numbers (first 4 shown): <b>' + emb + '</b> · output bias for “mars”: <b>' + fmt(rnn.params.by[marsId], 2) + '</b> · these numbers move a little on every step.';
-}
-function renderTrainExamples() {
-  const el = $('trainExamples');
-  if (!RNN.lastBatch.length) {
-    el.textContent = 'No examples fed yet — keep scrolling and it starts learning.';
+// ---------- the live learner (a fresh copy training on a Wikipedia slice) ----------
+function initDemo(text) {
+  const sents = R.tokenizeSentences(text, wordToId, 1, 2, 3);
+  const stream = [];
+  sents.forEach((s) => stream.push(...s));
+  if (stream.length < 200) {
+    $('trainExamples').textContent = 'The training slice is too short (' + stream.length + ' words) — the live learner cannot start.';
     return;
   }
-  const shown = RNN.lastBatch.slice(0, 4).map((s) => s.pair[0] + ' → ' + s.pair[1]).join(' · ');
-  el.innerHTML = '<b>Latest batch fed in</b> (examples ' + (RNN.steps * RNN_BATCH - RNN_BATCH + 1) + '–' + (RNN.steps * RNN_BATCH) + ' of the run): ' + esc(shown) + ' · …';
+  const freq = new Float64Array(V);
+  for (const id of stream) freq[id]++;
+  freq[0] = 0; freq[1] = 0; freq[2] = 0; freq[3] = 0;
+  const seed = 42 + Math.floor(Math.random() * 1000);
+  DEMO = {
+    rnn: R.makeRnn(V, seed),
+    stream: Int32Array.from(stream),
+    sents,
+    negTable: R.buildNegTable(freq),
+    rng: R.mulberry32(777),
+    steps: 0, running: false, timer: null, lossHist: [],
+    userPaused: false, visible: new Set(), lastBatch: [], lastUpdate: null,
+    sample: null, birth: null,
+  };
+  // Fixed sample window for the loss/update displays.
+  DEMO.sample = {
+    input: Array.from(stream.slice(0, R.SEQ_LEN)),
+    target: Array.from(stream.slice(1, R.SEQ_LEN + 1)),
+  };
+  const theId = wordToId.get('the');
+  DEMO.birth = {
+    emb: Array.from(DEMO.rnn.params.We.slice(theId * R.E, theId * R.E + 6)).map((v) => fmt(v, 3)),
+    firstGen: R.generate(DEMO.rnn, R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3), VOCAB, { maxNew: 12, temp: 0.01, topK: 1, rng: DEMO.rng }).map((g) => g.word).join(' '),
+    paramCount: R.paramCount(V),
+  };
+  DEMO_READY = true;
+  setDot('demoDot', 'ready');
+  setBadge('demoBadge', 'Live learner — ready, training as you scroll (' + stream.length.toLocaleString() + ' words of Wikipedia in its slice)');
+  // Show a few real sentences from its slice.
+  $('corpusList').innerHTML = sents.slice(0, 8).map((s) => {
+    const words = s.filter((id) => id !== 1 && id !== 2).map((id) => VOCAB[id]).join(' ');
+    return '<div>“' + esc(words) + '”</div>';
+  }).join('') + '<div>…and ' + (sents.length - 8) + ' more sentences in its slice.</div>';
+  renderBirth();
+  renderGuessDisplay();
+  renderLossDisplay();
+  renderTrainStats();
+  drawRnnDiagram();
+  drawLoss();
+  computeStep2();
+  setupDemoObserver();
+}
+function demoSampleNeg(r) { return R.sampleNegTable(r, DEMO.negTable); }
+function demoTrainStepOnce() {
+  const rnn = DEMO.rnn;
+  const theId = wordToId.get('the');
+  const wBefore = [rnn.params.We[theId * R.E], rnn.params.by[theId], rnn.params.Whh[0]];
+  const lossBefore = R.forwardWindow(rnn, DEMO.sample.input, DEMO.sample.target, demoSampleNeg, DEMO.rng).loss;
+  const g = R.zeroGrads(rnn);
+  let loss = 0;
+  const batch = [];
+  for (let b = 0; b < 16; b++) {
+    const start = (DEMO.rng() * (DEMO.stream.length - R.SEQ_LEN - 1)) | 0;
+    const input = Array.from(DEMO.stream.slice(start, start + R.SEQ_LEN));
+    const target = Array.from(DEMO.stream.slice(start + 1, start + R.SEQ_LEN + 1));
+    const fwd = R.forwardWindow(rnn, input, target, demoSampleNeg, DEMO.rng);
+    R.backwardWindow(rnn, g, input, target, fwd);
+    loss += fwd.loss;
+    batch.push(input.map((id) => VOCAB[id]).join(' '));
+  }
+  for (const k of Object.keys(g)) for (let i = 0; i < g[k].length; i++) g[k][i] /= 16;
+  R.adamStep(rnn, g, 0.005);
+  const lossAfter = R.forwardWindow(rnn, DEMO.sample.input, DEMO.sample.target, demoSampleNeg, DEMO.rng).loss;
+  const wAfter = [rnn.params.We[theId * R.E], rnn.params.by[theId], rnn.params.Whh[0]];
+  DEMO.lastUpdate = { wBefore, wAfter, lossBefore, lossAfter, text: batch[0] };
+  DEMO.lastBatch = batch;
+  DEMO.steps++;
+  DEMO.lossHist.push(loss / 16);
+}
+function demoTick() {
+  if (!DEMO || !DEMO.running) return;
+  const t0 = performance.now();
+  do { demoTrainStepOnce(); } while (performance.now() - t0 < 25);
+  renderTrainStats();
+  renderTrainExamples();
+  if (DEMO.steps % 10 === 0) { renderGuessDisplay(); renderLossDisplay(); renderUpdateDisplay(); }
+  if (DEMO.steps % 20 === 0) drawLoss();
+  if (DEMO.steps % 100 === 0) { renderDemoGen(); computeStep2(); }
+  DEMO.timer = setTimeout(demoTick, 16);
+}
+function demoStart() {
+  if (!DEMO_READY || DEMO.running) return;
+  DEMO.running = true;
+  $('trainBtn').textContent = 'Pause';
+  DEMO.timer = setTimeout(demoTick, 16);
+}
+function demoPause() {
+  if (!DEMO || !DEMO.running) return;
+  DEMO.running = false;
+  clearTimeout(DEMO.timer);
+  $('trainBtn').textContent = DEMO.steps > 0 ? 'Resume training' : 'Start training';
+}
+function demoToggle() {
+  if (!DEMO_READY) return;
+  if (DEMO.running) { demoPause(); DEMO.userPaused = true; }
+  else { DEMO.userPaused = false; demoStart(); }
+}
+function demoStepOnce() {
+  if (!DEMO_READY) return;
+  DEMO.userPaused = true;
+  if (DEMO.running) demoPause();
+  demoTrainStepOnce();
+  renderTrainStats(); renderTrainExamples(); renderGuessDisplay(); renderLossDisplay(); renderUpdateDisplay(); drawLoss();
+}
+function demoReset() {
+  if (!DEMO_READY) return;
+  demoPause();
+  DEMO.userPaused = false;
+  const text = DEMO.sents.map((s) => s.filter((id) => id !== 1 && id !== 2).map((id) => VOCAB[id]).join(' ')).join('. ') + '.';
+  initDemo(text);
+  renderUpdateDisplay();
+}
+let demoObserverSet = false;
+function setupDemoObserver() {
+  if (demoObserverSet) return;
+  demoObserverSet = true;
+  const ids = ['step2', 'step4Birth', 'step4Data', 'step4Guess', 'step4Loss', 'step4Update', 'step4', 'step4Works'];
+  if (!('IntersectionObserver' in window)) { demoStart(); return; }
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) DEMO.visible.add(entry.target.id);
+      else DEMO.visible.delete(entry.target.id);
+    });
+    if (DEMO.visible.size > 0) { if (!DEMO.userPaused && !DEMO.running) demoStart(); }
+    else if (DEMO.running) demoPause();
+  }, { threshold: 0.1 });
+  ids.forEach((id) => { const el = $(id); if (el) obs.observe(el); });
 }
 function renderBirth() {
-  const b = RNN.birth;
-  $('birthWeights').innerHTML = 'The word “mars” starts as 16 random numbers — the first 6: <b>' + b.emb.join(', ') + '</b> · every one of the ' + b.vocabSize + ' words starts like this, so the whole model is <b>' + b.paramCount.toLocaleString() + ' random numbers</b> that know nothing yet.';
-  $('birthGuess').innerHTML = 'Ask it “' + SAMPLE_Q + '” before it has seen a single fact, and it answers: <b>“' + esc(b.firstAnswer || '(nothing)') + '”</b> — pure nonsense from random weights. That is what “untrained” looks like.';
+  const b = DEMO.birth;
+  $('birthWeights').innerHTML = 'The word “the” starts as 64 random numbers — the first 6: <b>' + b.emb.join(', ') + '</b> · every one of the ' + V.toLocaleString() + ' words starts like this, so the whole model is <b>' + b.paramCount.toLocaleString() + ' random numbers</b> that know nothing yet.';
+  $('birthGuess').innerHTML = 'Ask it to finish “' + SAMPLE_PROMPT + '” before it has seen a single word of Wikipedia, and it writes: <b>“' + esc(b.firstGen || '(nothing)') + '”</b> — pure nonsense from random weights. That is what “untrained” looks like.';
 }
 function renderGuessDisplay() {
-  if (!RNN.rnn) return;
-  const vocab = RNN.vocab;
-  const prompt = [vocab.words.get('<bos>'), ...rnnEncode(SAMPLE_Q, vocab), vocab.words.get('<sep>')];
-  const probs = rnnNextProbs(RNN.rnn, prompt);
+  if (!DEMO_READY) return;
+  const promptIds = R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3);
+  const { probs } = R.nextProbsFull(DEMO.rnn, promptIds);
   const idx = Array.from({ length: probs.length }, (_, i) => i).sort((a, b) => probs[b] - probs[a]).slice(0, 3);
-  const rows = idx.map((i) => '<div class="row"><span>“' + esc(vocab.inv[i]) + '”</span><b>' + (probs[i] * 100).toFixed(1) + '%</b></div>').join('');
-  $('guessDisplay').innerHTML = 'After reading “' + SAMPLE_Q + '”, the model’s top guesses for the next word are:' + rows +
-    '<div class="row"><span>Correct first word</span><b>“mars”</b></div>';
+  const rows = idx.map((i) => '<div class="row"><span>“' + esc(VOCAB[i]) + '”</span><b>' + (probs[i] * 100).toFixed(1) + '%</b></div>').join('');
+  $('guessDisplay').innerHTML = 'After reading “' + SAMPLE_PROMPT + '”, the learner’s top guesses for the next word are (step ' + DEMO.steps + '):' + rows;
 }
 function renderLossDisplay() {
-  if (!RNN.rnn) return;
-  const vocab = RNN.vocab;
-  const fwd = rnnForward(RNN.rnn, RNN.sampleSeq.input, RNN.sampleSeq.target);
-  const nQ = SAMPLE_Q.split(' ').length;
-  const marsId = vocab.words.get('mars');
-  const pFirst = fwd.probs[(nQ + 1) * RNN.rnn.V + marsId];
-  const lossFirst = -Math.log(Math.max(1e-12, pFirst));
+  if (!DEMO_READY) return;
+  const fwd = R.forwardWindow(DEMO.rnn, DEMO.sample.input, DEMO.sample.target, demoSampleNeg, DEMO.rng);
+  const trueId = DEMO.sample.target[0];
+  const pFirst = fwd.steps[0].probs[0];
   $('lossDisplay').innerHTML =
-    '<div class="row"><span>Chance it gives the right first word (“mars”)</span><b>' + (pFirst * 100).toFixed(1) + '%</b></div>' +
-    '<div class="row"><span>Loss on that word (−log of the chance)</span><b>' + fmt(lossFirst, 3) + '</b></div>' +
-    '<div class="row"><span>Loss over the whole example (all words)</span><b>' + fmt(fwd.loss, 3) + '</b></div>' +
-    '<div class="row"><span>Steps trained so far</span><b>' + RNN.steps + '</b></div>';
+    '<div class="row"><span>Chance it gives the right next word (“' + esc(VOCAB[trueId]) + '”)</span><b>' + (pFirst * 100).toFixed(1) + '%</b></div>' +
+    '<div class="row"><span>Loss on that word (−log of the chance)</span><b>' + fmt(-Math.log(Math.max(1e-12, pFirst)), 3) + '</b></div>' +
+    '<div class="row"><span>Loss over the whole sample window (24 words)</span><b>' + fmt(fwd.loss, 3) + '</b></div>' +
+    '<div class="row"><span>Steps trained so far</span><b>' + DEMO.steps + '</b></div>';
 }
 function renderUpdateDisplay() {
   const el = $('updateDisplay');
-  const u = RNN.lastUpdate;
+  const u = DEMO.lastUpdate;
   if (!u) { el.textContent = 'No learning step has happened yet — keep scrolling.'; return; }
-  el.innerHTML = 'Most recent nudge, after the example “' + esc(u.q) + ' → ' + esc(u.a) + '”:' +
-    '<div class="row"><span>Loss on the sample question, before → after</span><b>' + fmt(u.lossBefore, 3) + ' → ' + fmt(u.lossAfter, 3) + '</b></div>' +
-    '<div class="row"><span>One weight in “mars” (embedding), before → after</span><b>' + fmt(u.wBefore[0], 4) + ' → ' + fmt(u.wAfter[0], 4) + '</b></div>' +
-    '<div class="row"><span>One output weight for “mars”, before → after</span><b>' + fmt(u.wBefore[1], 4) + ' → ' + fmt(u.wAfter[1], 4) + '</b></div>' +
+  el.innerHTML = 'Most recent nudge, after the words “' + esc(u.text.split(' ').slice(0, 8).join(' ')) + ' …”:' +
+    '<div class="row"><span>Loss on the sample sentence, before → after</span><b>' + fmt(u.lossBefore, 3) + ' → ' + fmt(u.lossAfter, 3) + '</b></div>' +
+    '<div class="row"><span>One weight in “the” (embedding), before → after</span><b>' + fmt(u.wBefore[0], 4) + ' → ' + fmt(u.wAfter[0], 4) + '</b></div>' +
+    '<div class="row"><span>One output bias for “the”, before → after</span><b>' + fmt(u.wBefore[1], 4) + ' → ' + fmt(u.wAfter[1], 4) + '</b></div>' +
     '<div class="row"><span>One hidden-to-hidden weight, before → after</span><b>' + fmt(u.wBefore[2], 4) + ' → ' + fmt(u.wAfter[2], 4) + '</b></div>';
+}
+function renderTrainStats() {
+  if (!DEMO_READY) return;
+  const avg = DEMO.lossHist.slice(-20).reduce((a, c) => a + c, 0) / Math.max(1, Math.min(20, DEMO.lossHist.length));
+  $('trainStats').textContent = 'Steps: ' + DEMO.steps + ' · Words fed: ' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' · Loss (recent avg): ' + fmt(avg, 3);
+  const theId = wordToId.get('the');
+  const emb = Array.from(DEMO.rnn.params.We.slice(theId * R.E, theId * R.E + 4)).map((v) => fmt(v, 2)).join(' ');
+  $('liveWeights').innerHTML = 'Live weights — the word “the” as 64 numbers (first 4 shown): <b>' + emb + '</b> · output bias for “the”: <b>' + fmt(DEMO.rnn.params.by[theId], 2) + '</b> · these numbers move a little on every step.';
+}
+function renderTrainExamples() {
+  const el = $('trainExamples');
+  if (!DEMO || !DEMO.lastBatch.length) {
+    el.textContent = 'No examples fed yet — keep scrolling and it starts learning.';
+    return;
+  }
+  const shown = DEMO.lastBatch.slice(0, 2).map((t) => '“' + esc(t.split(' ').slice(0, 10).join(' ')) + ' …”').join(' · ');
+  el.innerHTML = '<b>Latest batch fed in</b> (words ' + ((DEMO.steps - 1) * 16 * R.SEQ_LEN + 1).toLocaleString() + '–' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' of the run): ' + shown + ' · …';
+}
+function renderDemoGen() {
+  if (!DEMO_READY) return;
+  const gen = R.generate(DEMO.rnn, R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3), VOCAB, { maxNew: 16, temp: 0.8, topK: 40, rng: DEMO.rng });
+  $('demoGen').innerHTML = 'After ' + DEMO.steps + ' steps it writes: <b>“' + esc(SAMPLE_PROMPT + ' ' + gen.map((g) => g.word).join(' ')) + '”</b>';
 }
 function drawRnnDiagram() {
   const cv = $('rnnCanvas');
@@ -1191,13 +1078,13 @@ function drawRnnDiagram() {
     ctx.beginPath(); ctx.moveTo(x2, y); ctx.lineTo(x2 - 8, y - 5); ctx.lineTo(x2 - 8, y + 5); ctx.closePath(); ctx.fill();
   };
   const y = 70;
-  box(10, y, 130, 56, 'word', '“mars”');
+  box(10, y, 130, 56, 'word', '“the”');
   arrow(140, 165, y + 28);
-  box(165, y, 130, 56, 'embedding', '16 numbers');
+  box(165, y, 130, 56, 'embedding', '64 numbers');
   arrow(295, 320, y + 28);
   box(320, y, 130, 56, 'hidden state', '64 numbers');
   arrow(450, 475, y + 28);
-  box(475, y, 150, 56, 'next word', '298 chances');
+  box(475, y, 150, 56, 'next word', '10,004 chances');
   ctx.fillStyle = '#7d8394'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
   ctx.fillText('SCHEMATIC — one word at a time, left to right. The real numbers are in the sections above.', 10, H - 14);
 }
@@ -1206,7 +1093,7 @@ function drawLoss() {
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   ctx.clearRect(0, 0, W, H);
-  const data = RNN.lossHist;
+  const data = DEMO ? DEMO.lossHist : [];
   if (data.length < 2) return;
   let mx = 0; data.forEach((v) => { mx = Math.max(mx, v); });
   mx = Math.max(mx, 0.1);
@@ -1219,276 +1106,185 @@ function drawLoss() {
   });
   ctx.stroke();
   ctx.fillStyle = '#9aa0b0'; ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText('loss over training — it should fall from about 5.7 toward 0', 8, 14);
-}
-function rnnStart() {
-  if (RNN.running) return;
-  RNN.running = true;
-  $('trainBtn').textContent = 'Pause';
-  RNN.timer = setTimeout(rnnTick, 16);
-}
-function rnnPause() {
-  if (!RNN.running) return;
-  RNN.running = false;
-  clearTimeout(RNN.timer);
-  $('trainBtn').textContent = RNN.steps > 0 ? 'Resume training' : 'Start training';
-}
-function rnnToggle() {
-  if (RNN.running) { rnnPause(); RNN.userPaused = true; }
-  else { RNN.userPaused = false; rnnStart(); }
-}
-function stepOnceSmall() {
-  RNN.userPaused = true;
-  if (RNN.running) rnnPause();
-  rnnTrainStepOnce();
-  renderRnnStats();
-  renderTrainExamples();
-  renderGuessDisplay();
-  renderLossDisplay();
-  renderUpdateDisplay();
-  drawLoss();
-}
-function rnnReset() {
-  rnnPause();
-  RNN.userPaused = false;
-  rnnInit(42 + Math.floor(Math.random() * 1000));
-  renderBirth();
-  renderGuessDisplay();
-  renderLossDisplay();
-  renderUpdateDisplay();
-  renderRnnStats();
-  renderTrainExamples();
-  drawLoss();
-  drawRnnDiagram();
-}
-// Auto-start when any journey section scrolls into view, pause when all are
-// scrolled away — the user literally sees it learn as he scrolls down.
-function setupTrainObserver() {
-  const ids = ['step4Birth', 'step4Data', 'step4Guess', 'step4Loss', 'step4Update', 'step4', 'step4Works'];
-  if (!('IntersectionObserver' in window)) { rnnStart(); return; }
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) RNN.visible.add(entry.target.id);
-      else RNN.visible.delete(entry.target.id);
-    });
-    if (RNN.visible.size > 0) { if (!RNN.userPaused && !RNN.running) rnnStart(); }
-    else if (RNN.running) rnnPause();
-  }, { threshold: 0.1 });
-  ids.forEach((id) => { const el = $(id); if (el) obs.observe(el); });
-}
-// ---------- the test: ask the small model ----------
-function askSmall() {
-  const raw = $('askInput').value.trim();
-  if (!raw) return;
-  const q = raw.toLowerCase().replace(/\?/g, ' ?').replace(/[.!,]/g, '').replace(/\s+/g, ' ').trim();
-  const words = q.split(' ').filter((w) => w !== '?');
-  const unknown = [...new Set(words.filter((w) => !RNN.vocab.words.has(w)))];
-  const ans = rnnAnswer(RNN.rnn, RNN.vocab, q.endsWith('?') ? q : q + ' ?');
-  let html = '<b>You asked:</b> ' + esc(raw) + '<br><b>It answered:</b> ' + esc(ans || '(nothing — it stopped right away)');
-  if (unknown.length) html += '<br><span style="color:#ffb37b">It never learned the word' + (unknown.length > 1 ? 's' : '') + ' ' + esc(unknown.map((w) => '“' + w + '”').join(', ')) + ' — so that part of your question is a guess at best.</span>';
-  html += '<br><span style="color:#9aa0b0">Answered from its weights only — it never looks anything up. It only knows the ' + CORPUS.length + ' facts it trained on, so expect rough answers.</span>';
-  $('askAnswer').innerHTML = html;
-  $('askStatus').textContent = 'Trained for ' + RNN.steps + ' steps · ' + Math.round(RNN.checkAcc * CHECK_IDX.length) + ' of ' + CHECK_IDX.length + ' check questions right.';
-}
-function checkAllSmall() {
-  const btn = $('checkAllBtn');
-  btn.disabled = true;
-  $('checkAllResult').textContent = 'Checking all ' + CORPUS.length + ' questions — this takes a few seconds…';
-  setTimeout(() => {
-    let ok = 0;
-    const misses = [];
-    for (const [q, a] of CORPUS) {
-      const got = rnnAnswer(RNN.rnn, RNN.vocab, q);
-      if (got === a) ok++;
-      else if (misses.length < 5) misses.push('“' + q + '” → got “' + got + '”, right answer “' + a + '”');
-    }
-    $('checkAllResult').innerHTML = '<b>' + ok + ' of ' + CORPUS.length + ' right (' + (100 * ok / CORPUS.length).toFixed(0) + '%)</b>' +
-      (misses.length ? '<br>Some it still gets wrong:<br>' + esc(misses.join(' · ')) : '<br>It got every single one right.');
-    btn.disabled = false;
-  }, 30);
+  ctx.fillText('loss over training — it should fall from about 4.2 toward 1 or below', 8, 14);
 }
 
-// ---------- STEP 5: next-word prediction from the real logits ----------
-let nextPrompt = 'The capital of France is';
-async function nextWordOnce(promptText) {
-  const enc = tokenizer(promptText, { return_tensor: false });
-  const inputIds = enc.input_ids;
-  const attn = enc.attention_mask;
-  const out = await model({ input_ids: inputIds, attention_mask: attn });
-  const logits = out.logits; // shape [1, seq, vocab]
-  const vocabSize = (model.config && model.config.vocab_size) || 151936;
-  const last = logits.data.slice(logits.data.length - vocabSize);
-  let maxLogit = -Infinity;
-  for (let i = 0; i < last.length; i++) if (last[i] > maxLogit) maxLogit = last[i];
-  const probs = new Float64Array(last.length);
-  let sum = 0;
-  for (let i = 0; i < last.length; i++) { probs[i] = Math.exp(last[i] - maxLogit); sum += probs[i]; }
-  for (let i = 0; i < probs.length; i++) probs[i] /= sum;
-  const idx = Array.from({ length: probs.length }, (_, i) => i);
-  idx.sort((a, b) => probs[b] - probs[a]);
-  return idx.slice(0, 5).map((i) => ({ id: i, word: tokenizer.decode([i]), p: probs[i] }));
+// ---------- the finished model: real training record + samples ----------
+function renderPreStats() {
+  if (!TRAIN_REC) return;
+  const r = TRAIN_REC;
+  const last = r.lossHist.length ? r.lossHist[r.lossHist.length - 1] : null;
+  const first = r.lossHist.length ? r.lossHist[0] : null;
+  const vl = r.valHist.length ? r.valHist[r.valHist.length - 1] : null;
+  $('preStats').innerHTML =
+    '<div class="row"><span>Training text</span><b>' + (r.corpusTokens ? r.corpusTokens.toLocaleString() : '—') + ' words of Simple Wikipedia' + (r.articles ? ' (' + r.articles.toLocaleString() + ' articles)' : '') + '</b></div>' +
+    '<div class="row"><span>Training run</span><b>' + (r.totalSteps ? r.totalSteps.toLocaleString() : '—') + ' steps' + (r.epochs ? ' · ' + r.epochs + ' passes over the text' : '') + '</b></div>' +
+    '<div class="row"><span>Sampled loss, start → end</span><b>' + (first ? fmt(first.loss, 2) : '—') + ' → ' + (last ? fmt(last.loss, 2) : '—') + '</b></div>' +
+    '<div class="row"><span>True loss on unseen text (validation)</span><b>' + (vl ? fmt(vl.valLoss, 2) + ' · perplexity ' + fmt(vl.ppl, 1) : '—') + '</b></div>';
 }
-async function runNextWord() {
-  if (!modelReady) { $('nextStatus').textContent = 'Wait for the model to finish loading.'; return; }
-  $('nextBtn').disabled = true;
-  $('keepBtn').disabled = true;
-  $('nextStatus').textContent = 'Asking the model for the next word…';
-  try {
-    const top = await nextWordOnce(nextPrompt);
-    const el = $('top5');
-    el.innerHTML = '';
-    top.forEach((t) => {
-      const row = document.createElement('div');
-      row.className = 'top5-row';
-      row.innerHTML = '<span class="w">' + esc(t.word) + '</span><span class="bar"><i style="width:' + Math.max(1, t.p * 100) + '%"></i></span><span class="p">' + (t.p * 100).toFixed(1) + '%</span>';
-      el.appendChild(row);
+function drawPreLoss() {
+  const cv = $('preLossCanvas');
+  if (!cv || !TRAIN_REC) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const data = TRAIN_REC.lossHist;
+  if (!data || data.length < 2) return;
+  const step = Math.max(1, Math.floor(data.length / 200));
+  const pts = data.filter((_, i) => i % step === 0);
+  let mx = 0; pts.forEach((p) => { mx = Math.max(mx, p.loss); });
+  mx = Math.max(mx, 0.1);
+  ctx.strokeStyle = '#2f6fed'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = 8 + (i / (pts.length - 1)) * (W - 16);
+    const y = H - 14 - (p.loss / mx) * (H - 28);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  // Validation points (true loss) as green dots.
+  if (TRAIN_REC.valHist) {
+    ctx.fillStyle = '#7be3a8';
+    TRAIN_REC.valHist.forEach((v) => {
+      const x = 8 + (v.step / TRAIN_REC.totalSteps) * (W - 16);
+      const y = H - 14 - (v.valLoss / mx) * (H - 28);
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     });
-    $('nextStatus').textContent = 'The model’s favourite next word for “' + nextPrompt + '” is “' + top[0].word + '” (' + (top[0].p * 100).toFixed(1) + '%). Keep writing to append it and predict again.';
-    $('builtSentence').innerHTML = esc(nextPrompt) + ' <b>' + esc(top[0].word) + '</b>';
-    $('keepBtn').dataset.nextWord = top[0].word;
-  } catch (e) {
-    $('nextStatus').textContent = 'Prediction failed: ' + ((e && e.message) || e);
   }
-  $('nextBtn').disabled = false;
+  ctx.fillStyle = '#9aa0b0'; ctx.font = '11px system-ui, sans-serif';
+  ctx.fillText('blue = training loss (sampled) · green dots = true loss on unseen text', 8, 14);
+}
+function renderPreSamples() {
+  if (!PRE_READY) return;
+  const prompts = ['the cat sat on the', 'the sun is', 'dogs are'];
+  const rng = R.mulberry32(5);
+  const html = prompts.map((pr) => {
+    const gen = R.generate(PRE, R.tokenizeWords(pr, wordToId, 3), VOCAB, { maxNew: 20, temp: 0.8, topK: 40, rng });
+    return '<div>“' + esc(pr) + '” → <b>' + esc(gen.map((g) => g.word).join(' ')) + '</b></div>';
+  }).join('');
+  $('preSamples').innerHTML = html;
+}
+
+// ---------- STEP 5: next-word prediction (finished model) ----------
+let nextState = { ids: [], words: [] };
+function runNextWord() {
+  if (!PRE_READY) return;
+  const text = $('nextInput').value;
+  const ids = R.tokenizeWords(text, wordToId, 3);
+  if (!ids.length) { $('nextStatus').textContent = 'Type a few words first.'; return; }
+  nextState = { ids, words: String(text).toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [] };
+  const { probs } = R.nextProbsFull(PRE, ids);
+  const idx = Array.from({ length: probs.length }, (_, i) => i).sort((a, b) => probs[b] - probs[a]).slice(0, 5);
+  const top = idx[0];
+  $('top5').innerHTML = idx.map((i) => {
+    const pct = probs[i] * 100;
+    return '<div class="top5-row"><span class="w">' + esc(VOCAB[i]) + '</span><span class="bar"><i style="width:' + Math.min(100, pct * 4) + '%"></i></span><span class="p">' + pct.toFixed(1) + '%</span></div>';
+  }).join('');
+  $('nextStatus').textContent = 'Top guess: “' + VOCAB[top] + '” at ' + (probs[top] * 100).toFixed(1) + '%.';
+  $('builtSentence').innerHTML = esc(nextState.words.join(' ')) + ' <b>…</b>';
   $('keepBtn').disabled = false;
+  nextState.top = top;
 }
 function keepWriting() {
-  const w = $('keepBtn').dataset.nextWord;
-  if (!w) return;
-  nextPrompt = nextPrompt + w;
-  $('nextInput').value = nextPrompt;
-  $('builtSentence').textContent = nextPrompt;
-  $('keepBtn').dataset.nextWord = '';
+  if (!PRE_READY || nextState.top === undefined) return;
+  nextState.words.push(VOCAB[nextState.top]);
+  nextState.ids.push(nextState.top);
+  $('nextInput').value = nextState.words.join(' ');
+  $('builtSentence').innerHTML = esc(nextState.words.join(' ')) + ' <b>…</b>';
   runNextWord();
 }
 
-// ---------- CHAT: the real model, streaming ----------
+// ---------- TALK TO IT: generate from the finished model, word by word ----------
 let chatBusy = false;
-async function sendChat() {
-  const q = $('chatInput').value.trim();
-  if (!q || chatBusy || !modelReady) return;
+function sendChat() {
+  if (!PRE_READY || chatBusy) return;
+  const raw = $('chatInput').value.trim();
+  if (!raw) return;
+  const ids = R.tokenizeWords(raw, wordToId, 3);
+  if (!ids.length) { $('chatStatus').textContent = 'Type a few ordinary words first.'; return; }
   chatBusy = true;
   $('chatSend').disabled = true;
-  $('chatInput').value = '';
-  $('chatStatus').textContent = 'Thinking… (a small model on a phone CPU can take a while before the first word)';
   const log = $('chatLog');
-  const userBubble = document.createElement('div');
-  userBubble.className = 'chat-msg user';
-  userBubble.textContent = q;
-  log.appendChild(userBubble);
-  const bubble = document.createElement('div');
-  bubble.className = 'chat-msg';
-  bubble.innerHTML = '<span class="stream-cursor"></span>';
-  log.appendChild(bubble);
-  log.scrollTop = log.scrollHeight;
-  let cancelled = false;
-  let streamer = null;
-  try {
-    const prompt = tokenizer.apply_chat_template(
-      [{ role: 'system', content: 'You are a helpful assistant. Answer briefly and simply.' }, { role: 'user', content: q }],
-      { tokenize: false, add_generation_prompt: true }
-    );
-    const enc = tokenizer(prompt, { return_tensor: false });
-    const inputIds = enc.input_ids;
-    const attn = enc.attention_mask;
-    let text = '';
-    if (T.TextStreamer) {
-      streamer = new T.TextStreamer(tokenizer, {
-        skip_prompt: true,
-        callback_function: (t) => { if (!cancelled) { text += t; bubble.innerHTML = esc(text) + '<span class="stream-cursor"></span>'; } },
-      });
-    }
-    const gen = model.generate(
-      { input_ids: inputIds, attention_mask: attn },
-      { max_new_tokens: GEN_MAX_TOKENS, temperature: 0.7, top_p: 0.8, repetition_penalty: 1.1, do_sample: true, streamer }
-    );
-    const result = await withTimeout(gen, GEN_TIMEOUT_MS, 'Answer generation');
-    if (cancelled) return;
-    if (!streamer) {
-      const allIds = Array.from(result.data).map((x) => Number(x));
-      const newIds = allIds.slice(inputIds.length);
-      bubble.textContent = tokenizer.decode(newIds) || '(no text came back — try again)';
+  const userDiv = document.createElement('div');
+  userDiv.className = 'chat-msg user';
+  userDiv.innerHTML = '<b>You:</b> ' + esc(raw);
+  log.appendChild(userDiv);
+  const modelDiv = document.createElement('div');
+  modelDiv.className = 'chat-msg model';
+  modelDiv.innerHTML = '<b>Model:</b> <span class="chat-out"></span><span class="stream-cursor"></span>';
+  log.appendChild(modelDiv);
+  const out = modelDiv.querySelector('.chat-out');
+  $('chatInput').value = '';
+  $('chatStatus').textContent = 'Writing…';
+  const gen = R.generate(PRE, ids, VOCAB, { maxNew: 24, temp: 0.8, topK: 40, rng: Math.random });
+  const words = gen.map((g) => g.word);
+  let i = 0;
+  const tick = () => {
+    if (i < words.length) {
+      out.textContent += (i === 0 ? '' : ' ') + words[i];
+      i++;
+      setTimeout(tick, 90);
     } else {
-      bubble.textContent = text || '(no text came back — try again)';
+      const cur = modelDiv.querySelector('.stream-cursor');
+      if (cur) cur.remove();
+      $('chatStatus').textContent = 'Done — it wrote ' + words.length + ' words from its weights.';
+      chatBusy = false;
+      $('chatSend').disabled = false;
     }
-    $('chatStatus').textContent = 'Done. Ask another.';
-  } catch (e) {
-    cancelled = true;
-    const msg = (e && e.message) || String(e);
-    if (modelDevice === 'webgpu') {
-      // One fallback: reload on WASM and retry once.
-      $('chatStatus').textContent = 'Generation failed on WebGPU — reloading the model on WASM and retrying…';
-      try {
-        model = await loadModelOnce('wasm', 'q4');
-        modelDevice = 'WASM';
-        embedFileName = 'model_q4.onnx';
-        modelReady = true;
-        setBadge('genBadge', 'Thinking model ready — Qwen 0.5B (WASM)');
-        $('chatInput').disabled = false;
-        $('chatSend').disabled = false;
-        bubble.textContent = 'I hit a problem on the WebGPU path and reloaded on the CPU path. Ask me again — it should work now.';
-        $('chatStatus').textContent = 'Reloaded on WASM. Ask again.';
-        return;
-      } catch (e2) {
-        bubble.textContent = 'Generation failed: ' + msg + ' (WASM reload also failed: ' + ((e2 && e2.message) || e2) + ')';
-        $('chatStatus').textContent = 'Generation failed: ' + msg;
-        return;
-      }
-    }
-    bubble.textContent = 'Generation failed: ' + msg + ' — the model did not answer. Try again or reload the page.';
-    $('chatStatus').textContent = 'Generation failed: ' + msg;
-  } finally {
-    chatBusy = false;
-    $('chatSend').disabled = false;
-  }
+  };
+  tick();
+  modelDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // ---------- boot ----------
-function init() {
-  renderModelStats();
-  buildNodeSliders();
-  updateNodeMath();
-  rnnInit(42);
-  renderBirth();
-  renderGuessDisplay();
-  renderLossDisplay();
-  renderUpdateDisplay();
-  renderRnnStats();
-  renderTrainExamples();
-  drawRnnDiagram();
-  drawLoss();
-  $('vocabLine').textContent = CORPUS.length + ' question–answer pairs';
-  $('nextInput').value = nextPrompt;
+// ---------- installable app: service worker ----------
+// Registers sw.js, which caches the app shell AND the trained weights on
+// first load, so the app opens from the device without re-downloading the
+// AI. When a new version is pushed, the new worker activates at once and
+// this offers a reload — no clearing anything by hand.
+function showSwUpdate() {
+  const el = $('swUpdate');
+  if (el) el.hidden = false;
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  const reloadBtn = $('swReload');
+  if (reloadBtn) reloadBtn.addEventListener('click', () => window.location.reload());
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      // A new worker is already waiting (a newer version was pushed).
+      if (reg.waiting) showSwUpdate();
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showSwUpdate();
+        });
+      });
+    }).catch((e) => { console.warn('Service worker registration failed:', e); });
+  });
+  // A new worker took control — the new version is ready.
+  navigator.serviceWorker.addEventListener('controllerchange', showSwUpdate);
+}
 
+function init() {
+  buildNodeSliders();
+  buildAnglePickers();
+  setup3d();
+  setupMatrixTap();
+  registerSW();
+  $('analogyBtn').addEventListener('click', toggleAnalogy);
+  draw3d(); // draws the "waiting for the learner" message until training starts
   $('tokBtn').addEventListener('click', runTokenizerDemo);
-  $('tokInput').addEventListener('input', runTokenizerDemo);
+  $('tokInput').addEventListener('input', () => { if (VOCAB) runTokenizerDemo(); });
+  $('stepOnceBtn').addEventListener('click', demoStepOnce);
+  $('trainBtn').addEventListener('click', demoToggle);
+  $('resetBtn').addEventListener('click', demoReset);
   $('nextBtn').addEventListener('click', runNextWord);
+  $('nextInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runNextWord(); });
   $('keepBtn').addEventListener('click', keepWriting);
   $('chatSend').addEventListener('click', sendChat);
   $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
-  $('trainBtn').addEventListener('click', rnnToggle);
-  $('resetBtn').addEventListener('click', rnnReset);
-  $('stepOnceBtn').addEventListener('click', stepOnceSmall);
-  $('askBtn').addEventListener('click', askSmall);
-  $('askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') askSmall(); });
-  $('checkAllBtn').addEventListener('click', checkAllSmall);
-  buildAskExamples();
-  $('wordChips').innerHTML = '<button type="button" disabled>Waiting for the model…</button>';
-  setupTrainObserver();
-
-  loadTokenizer();
-  fetchConfig();
-  loadModel();
+  loadAll();
 }
-function buildAskExamples() {
-  const wrap = $('askExamples');
-  wrap.innerHTML = '';
-  ['What planet is called the red planet?', 'What do cows eat?', 'What fruit is yellow?', 'How many days are in a week?', 'What is the largest ocean?'].forEach((q) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = q;
-    b.addEventListener('click', () => { $('askInput').value = q; askSmall(); });
-    wrap.appendChild(b);
-  });
-}
-document.addEventListener('DOMContentLoaded', init);
+init();

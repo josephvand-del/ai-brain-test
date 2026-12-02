@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI Brain Tests — a small network of connected nodes">
+  <title>AI Brain Tests</title>
+  <rect width="512" height="512" rx="96" fill="#10131a"/>
+  <!-- connections -->
+  <g stroke="#2f6fed" stroke-width="6" stroke-opacity="0.55" stroke-linecap="round">
+    <line x1="256" y1="256" x2="150" y2="150"/>
+    <line x1="256" y1="256" x2="362" y2="150"/>
+    <line x1="256" y1="256" x2="150" y2="362"/>
+    <line x1="256" y1="256" x2="362" y2="362"/>
+    <line x1="256" y1="256" x2="256" y2="90"/>
+    <line x1="256" y1="256" x2="256" y2="422"/>
+    <line x1="256" y1="256" x2="90" y2="256"/>
+    <line x1="256" y1="256" x2="422" y2="256"/>
+    <line x1="150" y1="150" x2="362" y2="150"/>
+    <line x1="150" y1="362" x2="362" y2="362"/>
+    <line x1="90" y1="256" x2="150" y2="150"/>
+    <line x1="422" y1="256" x2="362" y2="362"/>
+  </g>
+  <!-- nodes -->
+  <g>
+    <circle cx="150" cy="150" r="18" fill="#7be3a8"/>
+    <circle cx="362" cy="150" r="18" fill="#e8eaf0"/>
+    <circle cx="150" cy="362" r="18" fill="#ffb37b"/>
+    <circle cx="362" cy="362" r="18" fill="#2f6fed"/>
+    <circle cx="256" cy="90" r="14" fill="#7be3a8"/>
+    <circle cx="256" cy="422" r="14" fill="#e8eaf0"/>
+    <circle cx="90" cy="256" r="14" fill="#2f6fed"/>
+    <circle cx="422" cy="256" r="14" fill="#ffb37b"/>
+    <circle cx="256" cy="256" r="28" fill="#2f6fed"/>
+    <circle cx="256" cy="256" r="12" fill="#e8eaf0"/>
+  </g>
+</svg>

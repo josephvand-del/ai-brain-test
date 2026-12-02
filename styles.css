@@ -157,9 +157,47 @@ canvas { display: block; width: 100%; height: auto; background: #10131a; border:
 
 footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 
+/* similarity heatmap + angle picker */
+.angle-row { display: flex; gap: 10px; align-items: center; margin: 12px 0 4px; }
+.angle-row select {
+  flex: 1; min-width: 0; padding: 10px 12px; font-size: 1rem; border-radius: 10px;
+  border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none;
+}
+.angle-vs { color: #7d8394; font-size: 0.92rem; flex: none; }
+.sim-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin-top: 6px; }
+.sim-table th, .sim-table td { padding: 8px 6px; text-align: center; border: 1px solid #262b36; font-variant-numeric: tabular-nums; }
+.sim-table th { background: #10131a; color: #c6cbda; }
+.sim-table td { color: #e8eaf0; font-weight: 600; }
+
 @media (max-width: 560px) {
   h1 { font-size: 1.55rem; }
   .layers { grid-template-columns: repeat(4, 1fr); }
   .stats { grid-template-columns: 1fr 1fr; }
   .slider-row { grid-template-columns: 74px 1fr 56px; }
 }
+
+/* --- Step 2: the matrix + the 3D graph --- */
+.shape-label { font-size: 1.9rem; font-weight: 800; color: #e8eaf0; letter-spacing: 0.02em; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.shape-label small { font-size: 0.85rem; font-weight: 400; color: #9aa0b0; }
+.graph3d-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.graph3d-bar .vec-status { flex: 1; min-width: 200px; }
+#graph3dCanvas { touch-action: none; cursor: grab; }
+#graph3dCanvas:active { cursor: grabbing; }
+.matrix-detail { margin-top: 10px; font-size: 0.9rem; color: #e8eaf0; }
+.matrix-detail:empty { display: none; }
+.matrix-nums { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+.matrix-nums span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; background: #161a23; border: 1px solid #232a36; border-radius: 3px; padding: 2px 4px; color: #c9cedb; font-variant-numeric: tabular-nums; }
+.matrix-detail-note { color: #9aa0b0; font-size: 0.82rem; margin-top: 6px; }
+
+/* --- Step 2: the three measures, side by side --- */
+.measures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.measure-box { background: #161a23; border: 1px solid #232a36; border-radius: 8px; padding: 10px 8px; text-align: center; }
+.measure-box .num { font-size: 1.35rem; font-weight: 800; color: #e8eaf0; font-variant-numeric: tabular-nums; }
+.measure-box .lbl { font-size: 0.8rem; font-weight: 700; color: #c9cedb; margin-top: 2px; }
+.measure-box .sub { font-size: 0.72rem; color: #9aa0b0; margin-top: 4px; line-height: 1.35; }
+
+/* --- Installable app: update banner + install note --- */
+.sw-update { position: sticky; top: 0; z-index: 50; background: #1a2233; border-bottom: 1px solid #2f6fed; color: #e8eaf0; padding: 10px 14px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sw-update[hidden] { display: none; }
+.sw-update .btn { margin-left: auto; }
+.install-note { color: #9ec5e8; font-size: 0.92rem; background: #141d2b; border: 1px solid #274a6b; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }

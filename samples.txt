@@ -1,0 +1,24 @@
+PROMPT: the cat sat on the
+  sampled: the cat sat on the north on june june is in the north north and the north west south africa
+  greedy:  the cat sat on the sun and the first time
+PROMPT: the sun is
+  sampled: the sun is the th governor of the dutch army
+  greedy:  the sun is a large body of the planet
+PROMPT: dogs are
+  sampled: dogs are the biggest tree of the city
+  greedy:  dogs are often used to make the same way
+PROMPT: in the morning
+  sampled: in the morning and was given a public of the country of the s
+  greedy:  in the morning and the first time in the world of the th century the th century the largest of the area of the north east
+PROMPT: the king of
+  sampled: the king of the french empire in italy
+  greedy:  the king of the united states of the united states of the united states of the united states of the united states of the united states of
+PROMPT: water is
+  sampled: water is also the water of the ancient and the name is an american comedy
+  greedy:  water is a large area of the area of the north east
+PROMPT: people like to
+  sampled: people like to land and the largest of israel
+  greedy:  people like to the north to the north east
+PROMPT: a big red
+  sampled: a big red and is a big rock
+  greedy:  a big red of the year of the year
