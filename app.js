@@ -378,10 +378,25 @@ function draw3d() {
       }
     }
   }
-  // Labels on top, so they stay readable.
+  // Labels on top — but only where they fit. All 28 tips cluster near the
+  // centre, so labelling every word overlaps into unreadable mush,
+  // especially after rotating. The two picked words always get a label;
+  // the rest are placed far-to-near and skipped when their box would
+  // collide with a label already placed. Every arrow is still drawn.
   ctx.font = '12px system-ui, sans-serif';
-  order.forEach((i) => {
+  ctx.textAlign = 'center';
+  const placedBoxes = [];
+  const labelOrder = [];
+  const iaL = labels.indexOf(VIEW3D.selA), ibL = labels.indexOf(VIEW3D.selB);
+  if (iaL >= 0) labelOrder.push(iaL);
+  if (ibL >= 0 && ibL !== iaL) labelOrder.push(ibL);
+  order.forEach((i) => { if (labelOrder.indexOf(i) < 0) labelOrder.push(i); });
+  labelOrder.forEach((i) => {
     const [x, y] = tips[i];
+    const w = ctx.measureText(labels[i]).width;
+    const box = { x0: x - w / 2 - 3, x1: x + w / 2 + 3, y0: y - 19, y1: y - 5 };
+    if (placedBoxes.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) return;
+    placedBoxes.push(box);
     const isA = labels[i] === VIEW3D.selA, isB = labels[i] === VIEW3D.selB;
     ctx.fillStyle = (isA || isB) ? '#ffffff' : '#e8eaf0';
     ctx.fillText(labels[i], x, y - 8);
@@ -449,6 +464,11 @@ function computeStep2() {
   renderSimHeatmap();
   // The analogy number moves as the model trains, too.
   if (VIEW3D.showAnalogy) renderAnalogy();
+  // "One word, up close" used to say the learner had not started yet until
+  // a word was tapped — even after 1,000+ training steps. Once it has
+  // trained at all, show a word's vector by default (king), so the box
+  // reflects the actual state; tapping another word still overrides it.
+  if (!pcaCache.word && DEMO.steps > 0) showVector('king');
   // Keep the tapped word's heatmap in sync if one is selected.
   if (pcaCache.word) showVector(pcaCache.word);
 }
@@ -502,7 +522,19 @@ function drawRawTable() {
     }
   });
   const el = $('rawStatus');
-  if (el) el.textContent = 'Real rows of the embedding table, in table order (by word ID), after ' + DEMO.steps + ' training steps. “king” and “queen” are far apart in the table — but point together in the plot below. Blue = positive, red = negative.';
+  if (el) {
+    // The caption used to claim king and queen "point together in the plot
+    // below" — false for the live learner (its own numbers: cosine 0.237,
+    // 76.3°, "pointing in different directions"). Say what the live vectors
+    // actually show, computed from them right here, so the caption can
+    // never contradict the page's own numbers.
+    const vk = Array.from(We.slice(wordToId.get('king') * R.E, wordToId.get('king') * R.E + R.E));
+    const vq = Array.from(We.slice(wordToId.get('queen') * R.E, wordToId.get('queen') * R.E + R.E));
+    const ckq = cosine(vk, vq);
+    const akq = Math.acos(Math.max(-1, Math.min(1, ckq))) * 180 / Math.PI;
+    const how = ckq > 0.5 ? 'point together' : ckq > 0.1 ? 'point somewhat the same way' : 'point in different directions';
+    el.textContent = 'Real rows of the embedding table, in table order (by word ID), after ' + DEMO.steps + ' training steps. “king” and “queen” are far apart in the table — and right now they ' + how + ' in the plot below (cosine ' + fmt(ckq, 3) + ', ' + fmt(akq, 1) + '° apart). The table’s order means nothing; the geometry is where meaning lives. Blue = positive, red = negative.';
+  }
 }
 
 // ---------- the full matrix: every row is a stripe, every column an axis ----------

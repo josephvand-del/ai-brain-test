@@ -222,6 +222,14 @@ export function nextProbsFull(rnn, promptIds) {
     logits[k] = s;
     if (s > mx) mx = s;
   }
+  // Mask BEFORE the softmax, exactly as generate() does: <pad>, <bos> and
+  // <unk> are never generated, and <eos> is not a word — it is not allowed
+  // as the first word after a prompt (generate masks it before minNew).
+  // Without this, the top guesses are dominated by <bos> (34% after "The
+  // capital of France is") and the display shows tokens, not words.
+  logits[0] = -Infinity; logits[1] = -Infinity; logits[2] = -Infinity; logits[3] = -Infinity;
+  mx = -Infinity;
+  for (let k = 0; k < V; k++) if (logits[k] > mx) mx = logits[k];
   let sum = 0;
   for (let k = 0; k < V; k++) { const e = Math.exp(logits[k] - mx); probs[k] = e; sum += e; }
   for (let k = 0; k < V; k++) probs[k] /= sum;
