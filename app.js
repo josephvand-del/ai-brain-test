@@ -609,11 +609,17 @@ function matrixVisible() {
 }
 function matrixClampWindow() {
   const { rows, cols } = matrixVisible();
-  MATRIX.row0 = Math.max(0, Math.min(V - rows, MATRIX.row0));
-  MATRIX.col0 = Math.max(0, Math.min(R.E - cols, MATRIX.col0));
+  // Window offsets are whole rows/columns: a fractional row0 would make
+  // every table lookup land between rows (undefined -> NaN -> invisible
+  // cells), so floor after clamping. Zoom and pan only ever move the
+  // window by fractions, and the clamp is where those fractions are
+  // rounded back to real rows.
+  MATRIX.row0 = Math.floor(Math.max(0, Math.min(V - rows, MATRIX.row0)));
+  MATRIX.col0 = Math.floor(Math.max(0, Math.min(R.E - cols, MATRIX.col0)));
 }
 // Zoom by a factor, anchored at the canvas point (cx, cy): the row and
-// column under that point stay under it, so you zoom into what you're
+// column under that point stay under it (to within one row/column, since
+// the window is floored to whole rows), so you zoom into what you're
 // looking at instead of into the top of the table.
 function matrixZoomAt(cx, cy, factor) {
   const cv = $('matrixCanvas');
@@ -633,6 +639,15 @@ function matrixZoomAt(cx, cy, factor) {
 }
 function matrixResetZoom() {
   MATRIX.zoom = 1; MATRIX.row0 = 0; MATRIX.col0 = 0;
+  // A reset returns to the whole table with nothing selected — never leave
+  // a stale selection on screen (a zoomed tap could have set a fractional
+  // row/axis, which reads as "undefined" and NaN). The readout goes back
+  // to its starting prompt and the detail panel is cleared.
+  MATRIX.selRow = null;
+  const ro = $('matrixReadout');
+  if (ro) ro.textContent = 'Tap the table to read a cell, or tap a row to see that word\'s vector. Pinch or scroll to zoom in; drag to move around when zoomed in.';
+  const dt = $('matrixDetail');
+  if (dt) dt.innerHTML = '';
   drawMatrix();
 }
 function renderMatrixShape() {
@@ -659,6 +674,11 @@ function drawMatrix() {
   const hw = W - labelW, hh = H - headerH;
   const We = DEMO.rnn.params.We;
   const { rows, cols } = matrixVisible();
+  // Whole rows/columns only: the window start is floored by
+  // matrixClampWindow, and these locals keep every lookup below on a real
+  // table row — a fractional start would index between rows (undefined ->
+  // NaN -> transparent pixels -> a black canvas).
+  const r0 = Math.floor(MATRIX.row0), c0 = Math.floor(MATRIX.col0);
   // One pixel per (sampled row, axis) inside the visible window: each
   // display row samples one real table row, so every pixel is one real
   // learned number. The colour scale is taken from the visible window,
@@ -668,14 +688,14 @@ function drawMatrix() {
   const img = octx.createImageData(R.E, hh);
   let mx = 0;
   for (let y = 0; y < hh; y++) {
-    const row = Math.min(V - 1, MATRIX.row0 + Math.floor((y / hh) * rows));
-    for (let c = 0; c < cols; c++) mx = Math.max(mx, Math.abs(We[row * R.E + MATRIX.col0 + c]));
+    const row = Math.min(V - 1, r0 + Math.floor((y / hh) * rows));
+    for (let c = 0; c < cols; c++) mx = Math.max(mx, Math.abs(We[row * R.E + c0 + c]));
   }
   mx = mx || 1;
   for (let y = 0; y < hh; y++) {
-    const row = Math.min(V - 1, MATRIX.row0 + Math.floor((y / hh) * rows));
+    const row = Math.min(V - 1, r0 + Math.floor((y / hh) * rows));
     for (let c = 0; c < cols; c++) {
-      const v = We[row * R.E + MATRIX.col0 + c] / mx;
+      const v = We[row * R.E + c0 + c] / mx;
       const o = (y * R.E + c) * 4;
       if (v >= 0) { img.data[o] = 47; img.data[o + 1] = 111; img.data[o + 2] = 237; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * v)); }
       else { img.data[o] = 239; img.data[o + 1] = 83; img.data[o + 2] = 80; img.data[o + 3] = Math.round(255 * (0.15 + 0.85 * -v)); }
@@ -688,15 +708,23 @@ function drawMatrix() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(MATRIX.off, 0, 0, cols, hh, labelW, headerH, hw, hh);
   // Axis labels along the top for the visible columns: each column is one
-  // axis in the learned semantic space.
+  // axis in the learned semantic space. Axis numbers are whole numbers
+  // (the window start is floored), and a label is skipped if it would
+  // collide with the one before it, so zoomed labels never overlap.
   ctx.fillStyle = '#9aa0b0';
   ctx.font = '10px system-ui, sans-serif';
   const labelCols = [...new Set([0, Math.floor(cols / 4), Math.floor(cols / 2), Math.floor(3 * cols / 4), cols - 1])];
+  let lastLabelRight = -Infinity;
   labelCols.forEach((c, li) => {
-    const axis = MATRIX.col0 + c;
+    const axis = c0 + c;
+    const text = 'Axis ' + (axis + 1);
+    const tw = ctx.measureText(text).width;
     const x = labelW + ((c + 0.5) / cols) * hw;
+    const left = li === 0 ? labelW + 2 : li === labelCols.length - 1 ? W - 2 - tw : x - tw / 2;
+    if (left < lastLabelRight + 6) return;
+    lastLabelRight = left + tw;
     ctx.textAlign = li === 0 ? 'left' : li === labelCols.length - 1 ? 'right' : 'center';
-    ctx.fillText('Axis ' + (axis + 1), li === 0 ? labelW + 2 : li === labelCols.length - 1 ? W - 2 : x, 12);
+    ctx.fillText(text, li === 0 ? labelW + 2 : li === labelCols.length - 1 ? W - 2 : x, 12);
   });
   // Landmark rows, labelled on the left so you can see where words sit —
   // only the ones inside the visible window.
@@ -704,8 +732,8 @@ function drawMatrix() {
   ctx.font = '10px system-ui, sans-serif';
   ['the', 'king', 'queen', 'dog', 'cat', 'paris', 'water', 'sun'].forEach((w) => {
     const id = wordToId.get(w);
-    if (id === undefined || id < MATRIX.row0 || id >= MATRIX.row0 + rows) return;
-    const y = headerH + ((id - MATRIX.row0) / rows) * hh;
+    if (id === undefined || id < r0 || id >= r0 + rows) return;
+    const y = headerH + ((id - r0) / rows) * hh;
     ctx.strokeStyle = '#5b8def';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(labelW - 6, y); ctx.lineTo(labelW, y); ctx.stroke();
@@ -713,8 +741,8 @@ function drawMatrix() {
     ctx.fillText(w, 2, y + 3);
   });
   // The tapped stripe, highlighted across the full width.
-  if (MATRIX.selRow !== null && MATRIX.selRow >= MATRIX.row0 && MATRIX.selRow < MATRIX.row0 + rows) {
-    const y = headerH + ((MATRIX.selRow - MATRIX.row0) / rows) * hh;
+  if (MATRIX.selRow !== null && MATRIX.selRow >= r0 && MATRIX.selRow < r0 + rows) {
+    const y = headerH + ((MATRIX.selRow - r0) / rows) * hh;
     const rh = Math.max(2, hh / rows);
     ctx.strokeStyle = '#7be3a8';
     ctx.lineWidth = 2;
@@ -744,9 +772,13 @@ function setupMatrixTap() {
     const labelW = MATRIX.labelW, headerH = MATRIX.headerH;
     if (x < labelW || y < headerH) return;
     const { rows, cols } = matrixVisible();
-    const axis = Math.min(R.E - 1, MATRIX.col0 + Math.floor(((x - labelW) / (cv.width - labelW)) * cols));
-    const row = Math.min(V - 1, MATRIX.row0 + Math.floor(((y - headerH) / (cv.height - headerH)) * rows));
+    // Whole row and axis only: the window start is floored, and the offset
+    // inside it is floored too, so a tap always lands on a real word and a
+    // real number — never a fractional row ("undefined", NaN).
+    const axis = Math.min(R.E - 1, Math.floor(MATRIX.col0) + Math.floor(((x - labelW) / (cv.width - labelW)) * cols));
+    const row = Math.min(V - 1, Math.floor(MATRIX.row0) + Math.floor(((y - headerH) / (cv.height - headerH)) * rows));
     const word = VOCAB[row];
+    if (word === undefined) return;
     const We = DEMO.rnn.params.We;
     const val = We[row * R.E + axis];
     MATRIX.selRow = row;

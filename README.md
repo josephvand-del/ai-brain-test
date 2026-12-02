@@ -97,7 +97,7 @@ the service worker keeps them on the device (see below).
   trained weights, so after the first visit the app opens from the device
   and does not re-download the AI. The first download happens once, on home
   wifi.
-- The cache is versioned (`ai-brain-v4-3` in `sw.js`) — **bump the cache name
+- The cache is versioned (`ai-brain-v4-4` in `sw.js`) — **bump the cache name
   on every release**. When a new version is pushed, the browser fetches the
   new worker, it installs and activates at once (`skipWaiting` +
   `clients.claim`), the old cache is deleted, and the open page is offered
