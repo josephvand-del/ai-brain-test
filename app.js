@@ -1127,7 +1127,7 @@ function initDemo(text) {
     negTable: R.buildNegTable(freq),
     rng: R.mulberry32(777),
     steps: 0, running: false, timer: null, lossHist: [],
-    userPaused: false, visible: new Set(), lastBatch: [], lastUpdate: null,
+    userPaused: false, visible: new Set(), hadVisible: false, lastBatch: [], lastUpdate: null,
     sample: null, birth: null,
   };
   // Fixed sample window for the loss/update displays.
@@ -1143,7 +1143,7 @@ function initDemo(text) {
   };
   DEMO_READY = true;
   setDot('demoDot', 'ready');
-  setBadge('demoBadge', 'Live learner — training since the page opened (' + stream.length.toLocaleString() + ' words of Wikipedia in its slice)');
+  renderDemoBadge();
   // Show a few real sentences from its slice.
   $('corpusList').innerHTML = sents.slice(0, 8).map((s) => {
     const words = s.filter((id) => id !== 1 && id !== 2).map((id) => VOCAB[id]).join(' ');
@@ -1205,12 +1205,14 @@ function demoStart() {
   DEMO.running = true;
   $('trainBtn').textContent = 'Pause';
   DEMO.timer = setTimeout(demoTick, 16);
+  renderDemoBadge();
 }
 function demoPause() {
   if (!DEMO || !DEMO.running) return;
   DEMO.running = false;
   clearTimeout(DEMO.timer);
   $('trainBtn').textContent = DEMO.steps > 0 ? 'Resume training' : 'Start training';
+  renderDemoBadge();
 }
 function demoToggle() {
   if (!DEMO_READY) return;
@@ -1243,11 +1245,18 @@ function setupDemoObserver() {
       if (entry.isIntersecting) DEMO.visible.add(entry.target.id);
       else DEMO.visible.delete(entry.target.id);
     });
-    if (DEMO.visible.size > 0) { if (!DEMO.userPaused && !DEMO.running) demoStart(); }
+    if (DEMO.visible.size > 0) {
+      DEMO.hadVisible = true;
+      if (!DEMO.userPaused && !DEMO.running) demoStart();
+    }
     // Do not pause while the ternary tab is open: its live demo shows this
     // same learner's weights rounded to -1/0/+1, so it must keep training.
     else if (DEMO.running && !$('ternaryView').hidden) { /* keep training for the ternary live demo */ }
-    else if (DEMO.running) demoPause();
+    // Only pause on a real scroll-away: the observer's first callback fires
+    // with every section hidden before the user has seen any of them, and
+    // pausing there (the v4.6 bug) killed the training-on-open start before
+    // its first tick. hadVisible is only set once a section has been seen.
+    else if (DEMO.running && DEMO.hadVisible) demoPause();
   }, { threshold: 0.1 });
   ids.forEach((id) => { const el = $(id); if (el) obs.observe(el); });
 }
@@ -1285,6 +1294,16 @@ function renderUpdateDisplay() {
     '<div class="row"><span>One output bias for “the”, before → after</span><b>' + fmt(u.wBefore[1], 4) + ' → ' + fmt(u.wAfter[1], 4) + '</b></div>' +
     '<div class="row"><span>One hidden-to-hidden weight, before → after</span><b>' + fmt(u.wBefore[2], 4) + ' → ' + fmt(u.wAfter[2], 4) + '</b></div>';
 }
+function renderDemoBadge() {
+  // The badge must never claim training has started while no step has run:
+  // on v4.6 it said "training since the page opened" while steps were 0,
+  // because initDemo set that text before the learner had taken a step.
+  if (!DEMO_READY || !DEMO) return;
+  const slice = DEMO.stream.length.toLocaleString();
+  if (DEMO.steps === 0) setBadge('demoBadge', 'Live learner — starting…');
+  else if (DEMO.running) setBadge('demoBadge', 'Live learner — training since the page opened (' + slice + ' words of Wikipedia in its slice)');
+  else setBadge('demoBadge', 'Live learner — paused at step ' + DEMO.steps + ' (' + (DEMO.steps * 16 * R.SEQ_LEN).toLocaleString() + ' words fed so far)');
+}
 function renderTrainStats() {
   if (!DEMO_READY) return;
   const avg = DEMO.lossHist.slice(-20).reduce((a, c) => a + c, 0) / Math.max(1, Math.min(20, DEMO.lossHist.length));
@@ -1292,6 +1311,7 @@ function renderTrainStats() {
   const theId = wordToId.get('the');
   const emb = Array.from(DEMO.rnn.params.We.slice(theId * R.E, theId * R.E + 4)).map((v) => fmt(v, 2)).join(' ');
   $('liveWeights').innerHTML = 'Live weights — the word “the” as 64 numbers (first 4 shown): <b>' + emb + '</b> · output bias for “the”: <b>' + fmt(DEMO.rnn.params.by[theId], 2) + '</b> · these numbers move a little on every step.';
+  renderDemoBadge();
 }
 function renderTrainExamples() {
   const el = $('trainExamples');
@@ -1524,7 +1544,12 @@ function showView(name) {
   if (!views.main || !views.ternary || !views.physics || !views.opt) return;
   VIEWS.forEach((v) => { views[v].hidden = v !== name; });
   window.scrollTo(0, 0);
-  if (name === 'ternary') {
+  if (name === 'main') {
+    // Returning to the main tab: the learner should be training (unless the
+    // user paused it by hand). Without this, a learner paused by the
+    // scroll-away observer would stay paused after a tab round-trip.
+    if (DEMO_READY && DEMO && !DEMO.userPaused && !DEMO.running) demoStart();
+  } else if (name === 'ternary') {
     // The ternary tab's live demo shows the main tab's live learner, so
     // make sure it is training (unless the user paused it by hand).
     if (DEMO_READY && DEMO && !DEMO.userPaused && !DEMO.running) demoStart();

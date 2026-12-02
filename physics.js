@@ -153,9 +153,30 @@ async function loadTokenizer() {
   }
 }
 
-// 'Ġ' is the tokenizer's visible mark for a space — show it as ␣ so the
-// word boundaries are visible.
-function showPiece(p) { return p.replace(/Ġ/g, '␣'); }
+// The tokenizer's vocab strings are byte-level code points (GPT-2 style):
+// a piece like 'Ã¶' is really the two UTF-8 bytes of 'ö'. Map each code
+// point back to its byte and decode the bytes as UTF-8, or 'ö' renders as
+// mojibake ('rÃ¶'). One exception: BPE sometimes splits one character
+// across two pieces (e.g. '½' as lone bytes 0xC2 and 0xBD), and a lone byte
+// is not valid UTF-8 on its own — those pieces fall back to their raw
+// byte-level glyphs ('Â', '½'), the same convention GPT-2's own vocab uses.
+// 'Ġ' is the byte for a space — show it as ␣ so the word boundaries are visible.
+function decodePiece(p) {
+  if (!P_TOK.byteDecoder) {
+    P_TOK.byteDecoder = new Map();
+    P_TOK.byteEncoder.forEach((ch, b) => P_TOK.byteDecoder.set(ch, b));
+  }
+  const bytes = [];
+  const enc = new TextEncoder();
+  for (const ch of p) {
+    const b = P_TOK.byteDecoder.get(ch);
+    if (b === undefined) bytes.push(...enc.encode(ch));
+    else bytes.push(b);
+  }
+  const decoded = new TextDecoder('utf-8').decode(new Uint8Array(bytes));
+  return decoded.includes('\uFFFD') ? p : decoded;
+}
+function showPiece(p) { return decodePiece(p).replace(/Ġ/g, '␣').replace(/ /g, '␣'); }
 
 function runPhysicsTokenizer() {
   if (!P_TOK) return;
