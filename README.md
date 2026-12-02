@@ -176,3 +176,21 @@ server to test install/offline behaviour.)
   woman analogy with real numbers, and the full 10,004 × 64 matrix heatmap.
   Installable as a home-screen app; the trained weights download once and
   live on the device.
+- v4.1: fixed the four live-check defects (Step 2 caption now computes live
+  cosine/angle; masking moved inside nextProbsFull; Step 5 default prompt
+  "the cat sat on the"; 3D labels collision-skipped; word box auto-shows
+  once training starts). v4.1.1: service-worker cache name bump.
+- v4.2: slide-out sidebar (Main + Second-Layer Clustering + Codebook:
+  256 Centers, the last two placeholders for later).
+- v4.3: pinch/wheel zoom on the 3D graph and the matrix heatmap.
+- v4.4: matrix zoom fixed (fractional row/column bug — clamped to whole
+  rows/columns, tap mapping floored, reset clears the selection).
+- v4.5: new sidebar tab "−1, 0, 1 Matrix" — the same model with every
+  weight in the three big matrices rounded to −1, 0, or +1 (BitNet-style,
+  one scale number per matrix), retrained briefly with the
+  straight-through estimator from the float model. Full page: how the
+  maths changes from multiplication to addition (interactive demo + one
+  real dot product from the model), ternary heatmap, ternary 3D graph,
+  angle/analogy/similarity on ternary vectors, and generation from the
+  ternary weights. Weights ship as 2-bit-packed ternary values
+  (weights-ternary.json, ~243 KB vs 1.7 MB float).

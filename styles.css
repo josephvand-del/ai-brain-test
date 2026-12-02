@@ -244,3 +244,20 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 }
 .drawer-desc[hidden] { display: none; }
 .drawer-desc p { margin: 0; }
+
+/* --- Ternary (-1, 0, 1) experiment --- */
+.t-rule { display: grid; gap: 6px; margin: 10px 0; }
+.t-rule > div { background: var(--hatch-widget-surface-muted, #171b25); border: 1px solid #232a36; border-radius: 8px; padding: 8px 10px; }
+.math-demo .md-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.math-demo .md-lab { min-width: 90px; color: #9aa0b0; font-size: 0.85rem; }
+.md-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; }
+.md-cell input[type="range"] { width: 64px; }
+.md-cell .md-val { font-size: 0.85rem; color: #e8eaf0; }
+.t-wbtn { width: 44px; height: 34px; border-radius: 8px; border: 1px solid #2c3340; background: #171b25; color: #e8eaf0; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.t-wbtn[data-v="1"] { background: #7a4a12; border-color: #ffb37b; color: #ffd9ae; }
+.t-wbtn[data-v="-1"] { background: #173a6e; border-color: #2f6fed; color: #bcd4ff; }
+.t-wbtn[data-v="0"] { background: #232a36; color: #5b6474; }
+.md-terms { font-size: 0.9rem; color: #c6cad4; line-height: 1.7; word-break: break-word; }
+.md-terms b { color: #e8eaf0; }
+.md-total { font-size: 1rem; margin-top: 4px; }
+.md-total b { color: #7be3a8; }

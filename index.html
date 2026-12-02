@@ -19,6 +19,7 @@
 <nav class="drawer" id="drawer" aria-label="Sections and experiments">
   <div class="drawer-title">AI Brain Tests</div>
   <button class="drawer-item" id="drawerMain">Main</button>
+  <button class="drawer-item" id="drawerTernary">−1, 0, 1 Matrix</button>
   <div class="drawer-exp">
     <button class="drawer-item drawer-exp-title" id="exp1Title" aria-expanded="false" aria-controls="exp1Desc">Second-Layer Clustering</button>
     <div class="drawer-desc" id="exp1Desc" hidden><p>A second layer built on top of the finished model. Group the 10,004 word vectors into clusters after training (k-means), then build an inverted index: to find a word's neighbors, check the cluster centers first and search only inside the best one or two clusters. About 15x fewer comparisons than searching all 10,000 words, no retraining, and the model itself doesn't change. It's approximate, so it can occasionally miss the true closest word. Coming later — not built yet.</p></div>
@@ -51,7 +52,7 @@
   <p class="install-note">Add it to your home screen and it works like an app — the trained AI downloads once, on your home wifi, then lives on your device and the app opens without downloading it again.</p>
 </header>
 
-<main>
+<main id="mainView">
 <!-- STEP 1 -->
 <section class="step" id="step1">
   <div class="step-num">Step 1</div>
@@ -259,6 +260,152 @@
     <button id="chatSend" class="btn primary" disabled>Send</button>
   </div>
   <div class="chat-status" id="chatStatus">Waiting for the trained weights to load…</div>
+</section>
+</main>
+
+<main id="ternaryView" hidden>
+<header class="hero">
+  <h1>The −1, 0, 1 matrix</h1>
+  <p class="sub">The same small model — same 658,516 weights, same 10,000 words, same Wikipedia, same job — but every weight is only −1, 0, or +1. No decimals. No multiplication. Just add, subtract, and skip.</p>
+  <div class="model-card" id="tModelCard">
+    <div class="model-row">
+      <span class="dot" id="tVocabDot"></span>
+      <span id="tVocabBadge">Vocabulary — loading…</span>
+    </div>
+    <div class="model-row">
+      <span class="dot" id="tWeightsDot"></span>
+      <span id="tWeightsBadge">Ternary weights — loading…</span>
+    </div>
+    <div class="load-detail" id="tLoadDetail"></div>
+  </div>
+  <p class="honest">Honest note: this model is the same size as the float one, but it had to learn with one hand tied behind its back — every weight rounded to −1, 0, or +1. It is noticeably worse at English. That is the trade, and the numbers below say exactly how much worse. Nothing here is staged: the weights are real, trained with the straight-through estimator, and the sentences below are really theirs.</p>
+</header>
+
+<!-- HOW IT WORKS -->
+<section class="step" id="tHow">
+  <div class="step-num">How it works</div>
+  <h2>Three values, no multiplication</h2>
+  <p>In the main model, every weight is a decimal number like 0.37 or −1.24, stored in 16 bits. In this version, every weight in the three big matrices is only <b>−1, 0, or +1</b>. Three values take <b>1.58 bits</b> each to store instead of 16 — about ten times smaller. That is the idea behind Microsoft's BitNet: the weights are so simple that the maths itself changes.</p>
+  <p>There is one plain number kept per matrix, called the <b>scale</b> — the average size of that matrix's weights before they were rounded. It keeps the sums the right size. The weights themselves are still only −1, 0, or +1; the scale is applied once, at the end of each dot product, not once per weight.</p>
+  <p>How it was made: the finished float model was taken, every weight was rounded to −1, 0, or +1, and then it was <b>retrained briefly</b> on the same Wikipedia text so it could adapt to its new weights. Training with rounded weights uses a trick called the <b>straight-through estimator</b>: the forward pass uses the −1/0/1 weights, but the learning nudges flow straight through to the hidden decimal weights underneath, which are then re-rounded. The shipped model is the rounded one.</p>
+
+  <h3>The maths, changed</h3>
+  <p>The heart of a neural network is the <b>dot product</b>: multiply each input by its weight, add them all up. With ordinary weights that is 64 multiplications for one dot product. With ternary weights, look what happens to each multiplication:</p>
+  <div class="t-rule">
+    <div><b>weight +1</b> — multiply by 1, so just <b>add</b> the input</div>
+    <div><b>weight −1</b> — multiply by −1, so just <b>subtract</b> the input</div>
+    <div><b>weight 0</b> — multiply by 0, so <b>skip</b> it entirely</div>
+  </div>
+  <p>Try it below. Move the input sliders, tap a weight to cycle it through −1, 0, +1, and watch both ways of computing the same dot product. The float way multiplies; the ternary way only adds, subtracts, and skips — and both land on the same answer.</p>
+  <div class="math-demo" id="tMathDemo"><div class="vec-status">Loading the demo…</div></div>
+
+  <h3>One real dot product, from the real model</h3>
+  <p>This is not the toy example above. This is one real dot product from the ternary model itself — the first hidden unit's sum for the word "king", computed both ways from its real weights:</p>
+  <div class="mlp-weights" id="tRealMath">Waiting for the ternary weights to load…</div>
+
+  <h3>What it costs, what it saves</h3>
+  <p>Same model, same job — the numbers side by side:</p>
+  <div class="stats" id="tCompareStats"><div class="vec-status">Waiting for the ternary weights to load…</div></div>
+  <p class="math-note">The biases (the small nudge added after each sum) stay as plain decimal numbers in both models — they are added, never multiplied, so rounding them would buy nothing. The three matrices are the whole story: 648,448 ternary weights, plus three scale numbers.</p>
+</section>
+
+<!-- THE TERNARY TABLE -->
+<section class="step" id="tMatrix">
+  <div class="step-num">The ternary table</div>
+  <h2>The same table, three colours</h2>
+  <p>Here is the embedding table again — the same 10,004 words × 64 numbers — but now every number is only −1, 0, or +1. So the heatmap has only three colours: <b style="color:#ffb37b">orange = +1</b>, <b style="color:#5b6474">dark = 0</b>, <b style="color:#2f6fed">blue = −1</b>. Every row is one word's vector. Tap anywhere to read the exact cell.</p>
+  <div class="shape-label">10,004 × 64 — three values only</div>
+  <canvas id="tMatrixCanvas" width="640" height="420"></canvas>
+  <div class="vec-status" id="tMatrixReadout">Tap the table to read a cell, or tap a row to see that word's vector.</div>
+  <h3>The raw table — in table order</h3>
+  <p>Real rows of the ternary table, in table order — each row is one word, each cell one of the three values. Compare it with the float table on the main page: the pattern is coarser, because every number has been rounded to −1, 0, or +1.</p>
+  <canvas id="tRawCanvas" width="640" height="260"></canvas>
+  <div class="vec-status" id="tRawStatus">Waiting for the ternary weights to load…</div>
+  <h3>One word, up close</h3>
+  <p>Tap a word to see its ternary vector — 64 numbers, each −1, 0, or +1.</p>
+  <div class="words" id="tWordChips"></div>
+  <div class="vec-status" id="tVecStatus">Waiting for the ternary weights to load…</div>
+  <canvas id="tVecCanvas" width="640" height="90"></canvas>
+  <div class="vec-readout" id="tVecReadout"></div>
+</section>
+
+<!-- 3D GRAPH -->
+<section class="step" id="tGraph">
+  <div class="step-num">The geometry, rebuilt</div>
+  <h2>Same words, as arrows — in 3D</h2>
+  <p>These are the <b>ternary</b> vectors, squashed to 3 numbers by the same PCA maths. Every coordinate is built from −1s, 0s, and +1s, so the arrows sit on a coarser, more lattice-like shape than the float model's — but the geometry is still there: similar words still point together. <b>Drag the graph to turn it around.</b> Pinch or scroll to zoom in and out; double-tap to reset the zoom. The lines join words the geometry ties together.</p>
+  <canvas id="tGraph3dCanvas" width="640" height="420"></canvas>
+  <div class="graph3d-bar">
+    <span class="vec-status" id="tGraph3dStatus">Drag to turn · pinch or scroll to zoom · double-tap to reset.</span>
+    <button id="tGraph3dReset" class="btn">Reset view</button>
+  </div>
+  <div class="cosine" id="tCosineList"></div>
+  <h3>Pick two words — see the angle between them</h3>
+  <p>Same test as the main page, on ternary vectors. The angle still comes from all 64 numbers — and with only three values, most of the 64 products in the dot product are zero, because either side is 0. Watch the first few products below: the zeros are the model skipping work.</p>
+  <div class="angle-row">
+    <select id="tAngleA"></select>
+    <span class="angle-vs">vs</span>
+    <select id="tAngleB"></select>
+  </div>
+  <div class="mlp-weights" id="tAngleMath">Pick two words above.</div>
+  <div class="measures" id="tMeasures"><div class="vec-status">Pick two words above — the three measures appear here.</div></div>
+  <h3>The famous analogy — as vector arithmetic</h3>
+  <p><b>king − man + woman ≈ queen</b>, computed from the ternary model's actual vectors. With only −1, 0, and +1 to work with, the arithmetic is coarser — the number says how well it still works.</p>
+  <button id="tAnalogyBtn" class="btn">Show the king − man + woman analogy</button>
+  <div class="mlp-weights" id="tAnalogyMath">Turn the analogy on to see where it really lands.</div>
+  <h3>Similarity as a grid</h3>
+  <p>The cosine similarity between every pair of these words, from the ternary vectors. Green means the arrows point together; red means they point apart.</p>
+  <div class="sim-grid" id="tSimHeatmap"></div>
+</section>
+
+<!-- THE NETWORK -->
+<section class="step" id="tNet">
+  <div class="step-num">The network</div>
+  <h2>Same three layers, ternary weights</h2>
+  <p>The same three layers as the main model. The only difference is what the weights are allowed to be — and the one scale number each matrix keeps.</p>
+  <div class="stats" id="tModelStats"></div>
+  <div class="layers" id="tLayerList"></div>
+  <div class="layer-detail" id="tLayerDetail">Tap a layer above to see its real numbers.</div>
+  <h3>One forward pass, with real numbers</h3>
+  <p>Feed the ternary model a few words and watch what comes out — the hidden state's first numbers, and the top guesses for the next word with their real probabilities:</p>
+  <div class="mlp-weights" id="tFwdDisplay">Waiting for the ternary weights to load…</div>
+  <h3>How it was trained</h3>
+  <p>Two epochs of straight-through-estimator fine-tuning from the finished float model, on the same Wikipedia text. The real training numbers:</p>
+  <div class="mlp-weights" id="tPreStats">Waiting for the ternary weights to load…</div>
+  <h3>What the ternary model writes</h3>
+  <p>Same prompts as the float model, written by the ternary model from its −1/0/1 weights:</p>
+  <div class="mlp-weights" id="tPreSamples">Waiting for the ternary weights to load…</div>
+  <p class="math-note">Judge it against the float model's samples on the main page. It will be rougher — that is the honest price of rounding every weight to three values. The question this experiment asks is whether the price is worth the ten-times-smaller model and the multiplication-free maths.</p>
+</section>
+
+<!-- HOW IT WRITES -->
+<section class="step" id="tStep5">
+  <div class="step-num">How it writes</div>
+  <h2>One word at a time — the ternary model</h2>
+  <p>The same next-word prediction, from the ternary weights. The bars below are its actual next-word chances for your sentence.</p>
+  <div class="input-row">
+    <input id="tNextInput" type="text" value="the cat sat on the" placeholder="Start a sentence…">
+    <button id="tNextBtn" class="btn" disabled>Predict the next word</button>
+  </div>
+  <div class="next-status" id="tNextStatus">Waiting for the ternary weights to load…</div>
+  <div class="top5" id="tTop5"></div>
+  <div class="sentence" id="tBuiltSentence"></div>
+  <button id="tKeepBtn" class="btn" disabled>Keep writing (add the top word and predict again)</button>
+</section>
+
+<!-- TALK TO IT -->
+<section class="step chat" id="tChat">
+  <div class="step-num">Talk to it</div>
+  <h2>Ask the ternary model</h2>
+  <p>Everything above is how it works. This is the ternary model itself, writing from its own −1/0/1 weights — nothing retrieved, nothing quoted. Give it a few words and it writes the rest, one word at a time.</p>
+  <div class="chat-log" id="tChatLog">
+    <div class="chat-msg model"><b>Model:</b> Hi — I am the same small model, but every weight in me is −1, 0, or +1. Give me a few words and I will write the rest.</div>
+  </div>
+  <div class="input-row">
+    <input id="tChatInput" type="text" placeholder="Start a sentence…" disabled>
+    <button id="tChatSend" class="btn primary" disabled>Send</button>
+  </div>
+  <div class="chat-status" id="tChatStatus">Waiting for the ternary weights to load…</div>
 </section>
 </main>
 

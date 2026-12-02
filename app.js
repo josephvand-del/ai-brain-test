@@ -1510,6 +1510,26 @@ function registerSW() {
   navigator.serviceWorker.addEventListener('controllerchange', showSwUpdate);
 }
 
+// ---------- view switching: Main <-> ternary experiment ----------
+function showView(name) {
+  const main = $('mainView'), tern = $('ternaryView');
+  if (!main || !tern) return;
+  if (name === 'ternary') {
+    main.hidden = true; tern.hidden = false;
+    window.scrollTo(0, 0);
+    if (!window.__ternaryLoaded) {
+      window.__ternaryLoaded = true;
+      import('./ternary.js').then((m) => m.initTernary()).catch((e) => {
+        const el = $('tLoadDetail');
+        if (el) el.textContent = 'The ternary experiment could not load: ' + e.message;
+      });
+    }
+  } else {
+    tern.hidden = true; main.hidden = false;
+    window.scrollTo(0, 0);
+  }
+}
+
 // ---------- slide-out sidebar (Main + experiment entries) ----------
 function initDrawer() {
   const btn = $('menuBtn'), drawer = $('drawer'), scrim = $('drawerScrim');
@@ -1531,7 +1551,9 @@ function initDrawer() {
   });
   scrim.addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  $('drawerMain').addEventListener('click', close);
+  $('drawerMain').addEventListener('click', () => { showView('main'); close(); });
+  const dt = $('drawerTernary');
+  if (dt) dt.addEventListener('click', () => { showView('ternary'); close(); });
   const wireExp = (titleId, descId) => {
     const t = $(titleId), d = $(descId);
     if (!t || !d) return;
