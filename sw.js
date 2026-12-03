@@ -17,7 +17,7 @@
 // The live-training demo is a fresh tiny copy each visit by design (it
 // shows training happening) — it is NOT the shipped model, and it is not
 // cached. The shipped model is the trained weights in the cache below.
-const CACHE = 'ai-brain-v4-7-2';
+const CACHE = 'ai-brain-v4-7-3';
 const SHELL = [
   './',
   './index.html',

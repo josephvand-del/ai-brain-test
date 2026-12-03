@@ -71,7 +71,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.7.2';
+const APP_VERSION = 'v4.7.3';
 
 // ---------- state ----------
 let VOCAB = null,

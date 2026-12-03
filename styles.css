@@ -301,8 +301,15 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
   /* Break out of the 720px column so code and explanation fit side by side. */
   .wt-section { width: min(1120px, calc(100vw - 32px)); margin-left: 50%; transform: translateX(-50%); }
   .wt-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0; }
-  .wt-code { border-top: 0; border-right: 1px solid #262b36; }
-  .wt-explain { border-top: 0; }
+  /* v4.7.3: pin the placement. Without this, grid auto-placement put
+     the Copy button (row 2, col 1) ahead of the explanation, so the
+     explanation landed in row 2 beside the button — starting at the
+     bottom of the code — and the button stretched to the explanation's
+     height. Code and explanation share row 1; the button sits small
+     below the code in row 2. */
+  .wt-code { grid-column: 1; grid-row: 1; border-top: 0; border-right: 1px solid #262b36; }
+  .wt-explain { grid-column: 2; grid-row: 1; border-top: 0; }
+  .wt-copy { grid-column: 1; grid-row: 2; align-self: start; }
 }
 
 /* --- Start-training button bar (v4.7.2) --- */
@@ -338,6 +345,6 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .tk-com { color: #8a91a3; font-style: italic; } /* comment */
 .tk-bi { color: #c9708f; } /* built-in: shipped with the language */
 /* --- Walkthrough copy button + line reference (v4.7.2) --- */
-.wt-copy { grid-column: 1; justify-self: end; margin: 6px 0 10px; padding: 4px 10px; font-size: 0.8rem; background: #171a21; color: #9aa0b0; border: 1px solid #262b36; border-radius: 6px; cursor: pointer; }
+.wt-copy { grid-column: 1; justify-self: end; align-self: start; margin: 6px 0 10px; padding: 4px 10px; font-size: 0.8rem; background: #171a21; color: #9aa0b0; border: 1px solid #262b36; border-radius: 6px; cursor: pointer; }
 .wt-copy:hover { color: #e8eaf0; border-color: #2f6fed; }
 .wt-loc { font-weight: 400; font-size: 0.8rem; color: #7d8394; margin-left: 8px; }
