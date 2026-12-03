@@ -216,7 +216,7 @@ function wireAskBox() {
     }
     out.innerHTML = '<b>No trained weights yet.</b> This box will answer from the physics model once it is trained ' +
       'and uploaded — right now there is no model here to answer you. The training run has not started yet ' +
-      '(Kaggle, free, about 4.8 hours once it runs). Your question was not sent anywhere.';
+      '(Kaggle, free, about 3.5 hours once it runs). Your question was not sent anywhere.';
   };
   btn.addEventListener('click', notReady);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') notReady(); });
