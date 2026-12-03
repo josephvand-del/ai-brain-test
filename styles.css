@@ -287,10 +287,10 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .wt-sum::-webkit-details-marker { display: none; }
 .wt-sum::before { content: "\25b8  "; color: #9ec5ff; }
 .wt-details[open] .wt-sum::before { content: "\25be  "; color: #9ec5ff; }
-.wt-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
-.wt-code { margin: 0; padding: 12px 14px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.5; color: #d6dae6; background: #10131a; border-top: 1px solid #262b36; white-space: pre; }
+.wt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.wt-code { margin: 0; padding: 12px 14px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.5; color: #d6dae6; background: #10131a; border-top: 1px solid #262b36; white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; }
 .wt-code code { font-family: inherit; }
-.wt-explain { padding: 12px 14px; font-size: 0.95rem; color: #c6cbda; border-top: 1px solid #262b36; }
+.wt-explain { padding: 12px 14px; font-size: 0.95rem; color: #c6cbda; border-top: 1px solid #262b36; min-width: 0; }
 .wt-explain p { margin: 0 0 10px; }
 .wt-explain p:last-child { margin-bottom: 0; }
 .wt-explain b { color: #fff; }

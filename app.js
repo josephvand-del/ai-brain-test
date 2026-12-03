@@ -24,7 +24,7 @@ function setBadge(id, text) { const el = $(id); if (el) el.textContent = text; }
 // so a check can tell which code is actually executing: the service-worker
 // cache name alone cannot — v4.6.1's cache said v4.6.1 while the page ran
 // stale v4.6 code cached during the Pages deploy window.
-const APP_VERSION = 'v4.7';
+const APP_VERSION = 'v4.7.1';
 
 // ---------- state ----------
 let VOCAB = null, wordToId = null, V = 0;
