@@ -304,3 +304,40 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
   .wt-code { border-top: 0; border-right: 1px solid #262b36; }
   .wt-explain { border-top: 0; }
 }
+
+/* --- Start-training button bar (v4.7.2) --- */
+.train-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px; background: #171a21; border: 1px solid #262b36; border-radius: 10px; }
+.train-status { color: #9aa0b0; font-size: 0.9rem; }
+/* --- Walkthrough colour key / legend (v4.7.2) --- */
+/* One copy sits at the top of each tab's walkthrough, above the
+   first code block. Single column on narrow screens, two columns
+   where there is room (same 901px break as the code grid). */
+.wt-legend { border: 1px solid #262b36; border-radius: 10px; background: #10131a; padding: 10px 14px; margin: 0 0 12px; font-size: 0.9rem; color: #c6cbda; }
+.wt-legend-title { font-weight: 700; color: #e8eaf0; margin: 0 0 6px; }
+.wt-legend ul { margin: 0; padding-left: 18px; }
+.wt-legend li { margin: 2px 0; break-inside: avoid; }
+.wt-legend-note { margin: 8px 0 0; font-size: 0.85rem; color: #9aa0b0; }
+@media (min-width: 901px) {
+  .wt-legend ul { columns: 2; column-gap: 24px; }
+}
+/* --- Walkthrough syntax highlighting (v4.7.2, vendored, offline) --- */
+/* Each colour is one category, the same in every tab, in JS and
+   Python (see the legend at the top of each tab's walkthrough).
+   Chosen so every colour reads on the dark code background
+   (#10131a) AND on a white one: dark 4.96–5.89:1, white 3.15–3.90:1
+   (WCAG ratios; the site itself is dark-only, the white numbers
+   are so the palette still holds if a light theme ever appears).
+   Colour is a bonus signal, not the only one — the code still
+   reads fine without it. */
+.tk-imp { color: #a06cd5; } /* imported function: lives in another file */
+.tk-fn { color: #a8842a; } /* function defined in this file */
+.tk-var { color: #35938a; } /* variable: a named box holding data */
+.tk-kw { color: #4f8fd0; } /* keyword: a word the language reserves */
+.tk-str { color: #4f9d55; } /* string: text between quotes */
+.tk-num { color: #bd7f33; } /* number */
+.tk-com { color: #8a91a3; font-style: italic; } /* comment */
+.tk-bi { color: #c9708f; } /* built-in: shipped with the language */
+/* --- Walkthrough copy button + line reference (v4.7.2) --- */
+.wt-copy { grid-column: 1; justify-self: end; margin: 6px 0 10px; padding: 4px 10px; font-size: 0.8rem; background: #171a21; color: #9aa0b0; border: 1px solid #262b36; border-radius: 6px; cursor: pointer; }
+.wt-copy:hover { color: #e8eaf0; border-color: #2f6fed; }
+.wt-loc { font-weight: 400; font-size: 0.8rem; color: #7d8394; margin-left: 8px; }
