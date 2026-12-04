@@ -16,7 +16,7 @@
 //     load, the curve and the timeline say so.
 //   P_MANIFEST — the weights manifest, fetched from
 //     physics-weights-manifest.json: where the trained model
-//     file lives (in the v4.9-model release on GitHub) and its final numbers.
+//     file lives (in the repo, served by the site itself) and its final numbers.
 //   P_WEIGHTS_READY — true once a manifest reports the trained
 //     weights are ready. The ~50M model IS trained now (Kaggle,
 //     Dec 3, 2026): 631 steps, 4 epochs, final val loss 3.917.
@@ -33,13 +33,13 @@
 //     before merging. Change it and the tokenizer splits words
 //     differently, so the demo's pieces stop matching tokenizer.json.
 
-// AI Brain Tests v4.9.1 — "Physics Condensed". The ~50M-weight
+// AI Brain Tests v4.9.2 — "Physics Condensed". The ~50M-weight
 // transformer, trained from scratch on physics text only, on a
 // free Kaggle GPU (Dec 3, 2026): 631 steps, 4 epochs, 330.8
 // million tokens seen, final validation loss 3.917. The trained
 // weights live in one file (model_quantized.onnx, 63,604,869
-// bytes) shared from Dropbox — the GitHub release cannot serve
-// it to a browser (no CORS headers on the release host). The
+// bytes) in the repo, served by the site itself — same origin,
+// so the browser can fetch it with no cross-origin problem. The
 // ask box at the top of the tab loads that file into the browser
 // and really generates from it. Nothing here is faked: the loss
 // curve, the timeline samples, and the answers all come from
@@ -773,7 +773,7 @@ function decodePhysicsIds(ids) {
 // Why not transformers.js: that library loads a model from a
 // Hugging Face-style folder (config.json, tokenizer.json, and
 // an onnx/ subfolder all at one address). Our model is one file
-// in a GitHub release, not a folder — so we call the engine underneath
+// in the repo, served by the site itself, not a folder — so we call the engine underneath
 // transformers.js directly. onnxruntime-web is that engine: the
 // same library, without the folder assumption.
 // One thread on purpose: the threaded build needs special
@@ -821,10 +821,12 @@ function loadOrtScript() {
 // fetch still works — it just downloads again next time.
 //
 // Two traps the v4.9 code hit, both fixed here:
-//   1. The old host was a GitHub release asset. Its redirect
-//      lands on a host that sends no CORS headers, so a browser
-//      fetch can never read it. The manifest now points at a
-//      Dropbox share, which does send Access-Control-Allow-Origin.
+//   1. The old host was a GitHub release asset, then a Dropbox
+//      share. A release asset's redirect lands on a host that
+//      sends no CORS headers, so a browser fetch can never read
+//      it; the Dropbox share worked but needed a public link.
+//      Since v4.9.2 the file lives in the repo itself, served
+//      by the site — same origin, no cross-origin problem.
 //   2. cache.put() of a redirected response throws (the stored
 //      response's URL is not the requested one), and the old
 //      code swallowed that error — so even a successful fetch
@@ -861,21 +863,21 @@ async function fetchModelBytes(onProgress) {
   try {
     res = await fetch(url);
   } catch (e) {
-    // A fetch() throw is a blocked request (CORS, offline) — the
-    // response never arrived. Name it plainly so the page can
-    // say so instead of going quiet.
+    // A fetch() throw is a blocked request (offline, or the file
+    // is missing from the site) — the response never arrived.
+    // Name it plainly so the page can say so instead of going quiet.
     throw new Error(
       'The model file could not be downloaded — the browser blocked the request (' +
         e.message +
         '). The file lives at ' +
         url +
-        ' — that link must allow any browser to read it.'
+        ' — check the connection and try again.'
     );
   }
   if (!res.ok) {
     if (res.status === 403)
       throw new Error(
-        'The model file refused the download (HTTP 403). The file is shared on Dropbox but not public yet — open the link settings for model_quantized.onnx and set it to “Anyone with the link”, then ask again.'
+        'The model file refused the download (HTTP 403). The file lives with the site itself, so this usually means it is missing from the repo — try reloading, and if it keeps failing the file needs to be put back.'
       );
     throw new Error(
       'The model file could not be downloaded (HTTP ' + res.status + ').'

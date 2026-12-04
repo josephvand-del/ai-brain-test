@@ -1119,7 +1119,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1&#x27;s cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = &#x27;v4.9.1&#x27;;
+const APP_VERSION = &#x27;v4.9.2&#x27;;
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -6111,7 +6111,7 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 //     load, the curve and the timeline say so.
 //   P_MANIFEST — the weights manifest, fetched from
 //     physics-weights-manifest.json: where the trained model
-//     file lives (in the v4.9-model release on GitHub) and its final numbers.
+//     file lives (in the repo, served by the site itself) and its final numbers.
 //   P_WEIGHTS_READY — true once a manifest reports the trained
 //     weights are ready. The ~50M model IS trained now (Kaggle,
 //     Dec 3, 2026): 631 steps, 4 epochs, final val loss 3.917.
@@ -6128,13 +6128,13 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 //     before merging. Change it and the tokenizer splits words
 //     differently, so the demo&#x27;s pieces stop matching tokenizer.json.
 
-// AI Brain Tests v4.9.1 — &quot;Physics Condensed&quot;. The ~50M-weight
+// AI Brain Tests v4.9.2 — &quot;Physics Condensed&quot;. The ~50M-weight
 // transformer, trained from scratch on physics text only, on a
 // free Kaggle GPU (Dec 3, 2026): 631 steps, 4 epochs, 330.8
 // million tokens seen, final validation loss 3.917. The trained
 // weights live in one file (model_quantized.onnx, 63,604,869
-// bytes) shared from Dropbox — the GitHub release cannot serve
-// it to a browser (no CORS headers on the release host). The
+// bytes) in the repo, served by the site itself — same origin,
+// so the browser can fetch it with no cross-origin problem. The
 // ask box at the top of the tab loads that file into the browser
 // and really generates from it. Nothing here is faked: the loss
 // curve, the timeline samples, and the answers all come from
@@ -6940,7 +6940,7 @@ function bpeEncodeWord(word, merges) {
 // Why not transformers.js: that library loads a model from a
 // Hugging Face-style folder (config.json, tokenizer.json, and
 // an onnx/ subfolder all at one address). Our model is one file
-// in a GitHub release, not a folder — so we call the engine underneath
+// in the repo, served by the site itself, not a folder — so we call the engine underneath
 // transformers.js directly. onnxruntime-web is that engine: the
 // same library, without the folder assumption.
 // One thread on purpose: the threaded build needs special
@@ -6979,11 +6979,11 @@ function loadOrtScript() {
     document.head.appendChild(s);
   });
 }</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> The engine arrives only when it is needed — on the first question, not on page load. Pinned to version 1.17.3, one thread, SIMD on.</p>
-<p><b>Walk through it.</b> The comment block first, because it carries the decision: transformers.js was not used, because that library loads a model from a Hugging Face-style folder — config.json, tokenizer.json, and an onnx/ subfolder all at one address — and this model is one file in a GitHub release, not a folder. So the code calls the engine underneath transformers.js directly: onnxruntime-web, the same library, without the folder assumption. One thread on purpose: the threaded build needs special headers (COOP/COEP) that GitHub Pages does not send, so it cannot run here. One thread with SIMD — single-instruction, multiple-data, one CPU step doing several numbers at once — works everywhere, just slower. The two constants pin the download: ORT_URL is the library itself (onnxruntime-web@1.17.3, 542 KB), ORT_WASM_PATH is the matching folder the .wasm files come from. Then the function: if P_ORT is already true, resolve at once; if window.ort already exists (loaded some other way), mark it and resolve. Otherwise it creates a &lt;script&gt; tag, sets its source, and on load points the wasm files at the CDN folder, sets one thread and SIMD on, marks P_ORT, and resolves. On error it rejects with a plain-words message: the library could not be loaded from its CDN, check the connection and try again. The tag is appended to document.head.</p>
+<p><b>Walk through it.</b> The comment block first, because it carries the decision: transformers.js was not used, because that library loads a model from a Hugging Face-style folder — config.json, tokenizer.json, and an onnx/ subfolder all at one address — and this model is one file in the repo, served by the site itself, not a folder. So the code calls the engine underneath transformers.js directly: onnxruntime-web, the same library, without the folder assumption. One thread on purpose: the threaded build needs special headers (COOP/COEP) that GitHub Pages does not send, so it cannot run here. One thread with SIMD — single-instruction, multiple-data, one CPU step doing several numbers at once — works everywhere, just slower. The two constants pin the download: ORT_URL is the library itself (onnxruntime-web@1.17.3, 542 KB), ORT_WASM_PATH is the matching folder the .wasm files come from. Then the function: if P_ORT is already true, resolve at once; if window.ort already exists (loaded some other way), mark it and resolve. Otherwise it creates a &lt;script&gt; tag, sets its source, and on load points the wasm files at the CDN folder, sets one thread and SIMD on, marks P_ORT, and resolves. On error it rejects with a plain-words message: the library could not be loaded from its CDN, check the connection and try again. The tag is appended to document.head.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why load lazily instead of in the page header? Because the library plus its wasm file is about 11 MB — making every visitor pay that on page load, when most will never ask a question, would be rude. Why pin 1.17.3 exactly, instead of “latest”? Because 1.19.2 and 1.31.1 do not ship the single-threaded wasm build at all — only the threaded one, which cannot run on GitHub Pages. An unpinned “latest” would silently break the tab the day the CDN moved on. And why return a promise? So two first questions at once share one load instead of loading the library twice.</p>
 <p><b>Try it yourself.</b> The first question is slow — the library and the model both download — and the second is fast. Nothing on this tab visibly changes when the engine loads; the first question's “downloading the model” message is this function working.</p>
 <p class="wt-note">See it: the ask box — nothing visible, but the first question's wait is this function plus the model download.</p></div></div></details>
-<details class="wt-details" data-file="physics.js" data-start="841"><summary class="wt-sum">fetchModelBytes() — download the 63.6 MB model once, cache it<span class="wt-loc">physics.js · lines 841–932</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function fetchModelBytes(onProgress) {
+<details class="wt-details" data-file="physics.js" data-start="843"><summary class="wt-sum">fetchModelBytes() — download the 63.6 MB model once, cache it<span class="wt-loc">physics.js · lines 843–934</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function fetchModelBytes(onProgress) {
   const url = P_MANIFEST.model_url;
   const total = P_MANIFEST.model_bytes || 0;
   const report = (p) =&gt; {
@@ -7006,21 +7006,21 @@ function loadOrtScript() {
   try {
     res = await fetch(url);
   } catch (e) {
-    // A fetch() throw is a blocked request (CORS, offline) — the
-    // response never arrived. Name it plainly so the page can
-    // say so instead of going quiet.
+    // A fetch() throw is a blocked request (offline, or the file
+    // is missing from the site) — the response never arrived.
+    // Name it plainly so the page can say so instead of going quiet.
     throw new Error(
       &#x27;The model file could not be downloaded — the browser blocked the request (&#x27; +
         e.message +
         &#x27;). The file lives at &#x27; +
         url +
-        &#x27; — that link must allow any browser to read it.&#x27;
+        &#x27; — check the connection and try again.&#x27;
     );
   }
   if (!res.ok) {
     if (res.status === 403)
       throw new Error(
-        &#x27;The model file refused the download (HTTP 403). The file is shared on Dropbox but not public yet — open the link settings for model_quantized.onnx and set it to “Anyone with the link”, then ask again.&#x27;
+        &#x27;The model file refused the download (HTTP 403). The file lives with the site itself, so this usually means it is missing from the repo — try reloading, and if it keeps failing the file needs to be put back.&#x27;
       );
     throw new Error(
       &#x27;The model file could not be downloaded (HTTP &#x27; + res.status + &#x27;).&#x27;
@@ -7075,11 +7075,11 @@ function loadOrtScript() {
   report({ phase: &#x27;downloaded&#x27;, downloaded: buf.byteLength, total: len });
   return new Uint8Array(buf);
 }</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> 63.6 MB, downloaded once. The browser's own cache remembers it, so the second question never downloads again.</p>
-<p><b>Walk through it.</b> The URL comes from P_MANIFEST.model_url — the manifest is the one place that knows where the model lives. First it tries the browser's cache: it opens the cache named <i>ai-brain-physics-model</i> and looks the URL up. A hit returns the stored bytes at once. A miss fetches the URL; if the reply is not OK it throws, naming the HTTP status and saying the model file may not be in the release yet. On success it stores a copy with cache.put — on a <i>clone</i> of the response, because a response body can only be read once and this code needs one copy for the cache and one for the caller — and the put is allowed to fail silently (.catch(() =&gt; {})) so a full cache cannot break the download. Then it returns the bytes. If anything in that first attempt throws for a reason other than the download itself — the cache is unavailable in private mode, for example — the catch retries with a plain fetch, and its error message adds the fix: add model_quantized.onnx to the v4.9-model release and reload.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> The clone is the subtle line: without it, caching would consume the body and the caller would get nothing — the model would download and then vanish. The fallback matters for the same reason the honest placeholders matter: in private mode caches.open throws, and without the catch the tab would report “no model” when a plain download would have worked. And why cache by URL in a named cache instead of the service worker's cache? Because the model is cross-origin (a GitHub release, not the page itself) and 63.6 MB — the service worker caches the page's own files; the model gets its own named cache that the page manages directly.</p>
+<p><b>Walk through it.</b> The URL comes from P_MANIFEST.model_url — the manifest is the one place that knows where the model lives. First it tries the browser's cache: it opens the cache named <i>ai-brain-physics-model</i> and looks the URL up. A hit returns the stored bytes at once. The file lives in the repo, served by the site itself, so the fetch is same-origin and there is no cross-origin problem. A miss fetches the URL; if the reply is not OK it throws, naming the HTTP status. On success it reads the body as a stream, so the progress bar can show real bytes, then stores a fresh Response built from the downloaded bytes — a stored response’s URL has to match the request, and building a fresh one is what the cache accepts — and the store is allowed to fail silently, so a full cache cannot break the download. Then it returns the bytes. An old browser with no stream gets the same result in one shot, with the same store.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> The fresh Response is the subtle line: a stored response’s URL has to match the request, and the streamed body has already been read — building a fresh Response from the downloaded bytes is what the cache accepts. Without it, the model would download and then never stick, and every question would download it again. The catches matter for the same reason the honest placeholders matter: in private mode caches.open throws, and without the catches the tab would report “no model” when a plain download would have worked. And why cache by URL in a named cache instead of the service worker's cache? Because the model is 63.6 MB — the service worker caches the page's own files at install, and a file this big does not belong in that bundle; the model gets its own named cache that the page manages directly, filled on the first question.</p>
 <p><b>Try it yourself.</b> The first question downloads about 63.6 MB. Reload the page and ask again: no download this time — the cached copy answers. Clear the site data and the next question downloads it again.</p>
 <p class="wt-note">See it: the first question's wait, and the network tab in dev tools if you open it.</p></div></div></details>
-<details class="wt-details" data-file="physics.js" data-start="939"><summary class="wt-sum">ensurePhysicsSession() — build the loaded model once, reuse it<span class="wt-loc">physics.js · lines 939–956</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function ensurePhysicsSession(onProgress) {
+<details class="wt-details" data-file="physics.js" data-start="941"><summary class="wt-sum">ensurePhysicsSession() — build the loaded model once, reuse it<span class="wt-loc">physics.js · lines 941–958</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function ensurePhysicsSession(onProgress) {
   if (P_SESSION) return P_SESSION;
   await loadOrtScript();
   const bytes = await fetchModelBytes(onProgress);
@@ -7101,7 +7101,7 @@ function loadOrtScript() {
 <p><b>Why this way — and what goes wrong the other way.</b> Why cache the session instead of creating one per question? Because creating a session parses 63.6 MB of weights — doing it per question would make every question as slow as the first. The guard is the whole caching strategy: one session for the tab's lifetime. And why WASM? Because Joseph's phone has no WebGPU — the page must work everywhere, and WASM runs on any modern browser, just slower than a GPU would.</p>
 <p><b>Try it yourself.</b> Ask twice: the second answer starts at once, because the session was already built. The first question pays for the engine, the download, and the session build; every question after it pays only for the generation.</p>
 <p class="wt-note">See it: the ask box, second question onwards.</p></div></div></details>
-<details class="wt-details" data-file="physics.js" data-start="966"><summary class="wt-sum">generatePhysics(prompt, maxTokens) — the model continues your words<span class="wt-loc">physics.js · lines 966–1026</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function generatePhysics(prompt, maxTokens, onProgress) {
+<details class="wt-details" data-file="physics.js" data-start="968"><summary class="wt-sum">generatePhysics(prompt, maxTokens) — the model continues your words<span class="wt-loc">physics.js · lines 968–1028</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function generatePhysics(prompt, maxTokens, onProgress) {
   const session = await ensurePhysicsSession(onProgress);
   const ort = window.ort;
   const ids = tokenizePhysics(prompt).map((t) =&gt; t.id);
