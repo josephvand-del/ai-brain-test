@@ -1054,7 +1054,7 @@ export function b64encode(u8) {
 //   PRE / PRE_READY — the finished model, trained in advance
 //     (weights.b64). Only the finished model talks back: Step 5
 //     and &quot;Talk to it&quot; read PRE. The live learner never touches it.
-//   TRAIN_REC — the finished model's training record
+//   TRAIN_REC — the finished model&#x27;s training record
 //     (train-loss.json): its loss curve and samples. Display only.
 //   DEMO / DEMO_READY — the live learner: a fresh model
 //     (DEMO.rnn), the Wikipedia slice it reads (DEMO.stream), its
@@ -1072,7 +1072,7 @@ export function b64encode(u8) {
 //     words drawn in the Step 2 geometry views. Both are display
 //     choices only; neither changes what the model knows.
 //   APP_VERSION — the version stamped into the footer. Bump it
-//     (and the service worker's cache name) on every release, or
+//     (and the service worker&#x27;s cache name) on every release, or
 //     the page can silently run stale code.
 
 // AI Brain Tests v4 — SMALL MODEL ONLY. No big model, no
@@ -1087,27 +1087,27 @@ export function b64encode(u8) {
 //          learn as you scroll.
 // Every number on this page is real. Anything that is only a sketch
 // is labelled SCHEMATIC.
-import * as R from './rnn.js';
+import * as R from &#x27;./rnn.js&#x27;;
 
 const $ = (id) =&gt; document.getElementById(id);
 const fmt = (n, d = 2) =&gt; Number(n).toFixed(d);
 function esc(s) {
   return String(s)
-    .replace(/&amp;/g, '&amp;amp;')
-    .replace(/&lt;/g, '&amp;lt;')
-    .replace(/&gt;/g, '&amp;gt;')
-    .replace(/&quot;/g, '&amp;quot;');
+    .replace(/&amp;/g, &#x27;&amp;amp;&#x27;)
+    .replace(/&lt;/g, &#x27;&amp;lt;&#x27;)
+    .replace(/&gt;/g, &#x27;&amp;gt;&#x27;)
+    .replace(/&quot;/g, &#x27;&amp;quot;&#x27;);
 }
 function setDot(id, state) {
   const el = $(id);
   if (el)
     el.className =
-      'dot' +
-      (state === 'ready'
-        ? ' ready'
-        : state === 'failed'
-          ? ' failed'
-          : '');
+      &#x27;dot&#x27; +
+      (state === &#x27;ready&#x27;
+        ? &#x27; ready&#x27;
+        : state === &#x27;failed&#x27;
+          ? &#x27; failed&#x27;
+          : &#x27;&#x27;);
 }
 function setBadge(id, text) {
   const el = $(id);
@@ -1116,10 +1116,10 @@ function setBadge(id, text) {
 
 // Version of the RUNNING code. Stamped into the footer on load (see
 // init), so a check can tell which code is actually executing: the
-// service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
+// service-worker cache name alone cannot — v4.6.1&#x27;s cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.8';
+const APP_VERSION = &#x27;v4.9&#x27;;
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -1128,7 +1128,7 @@ const APP_VERSION = 'v4.8';
 // updated; a page that had none cannot, so this stays null on
 // a first visit and the update banner never fires there.
 const SW_CONTROLLER_AT_BOOT =
-  'serviceWorker' in navigator
+  &#x27;serviceWorker&#x27; in navigator
     ? navigator.serviceWorker.controller
     : null;
 
@@ -1143,37 +1143,38 @@ let TRAIN_REC = null; // train-loss.json
 let DEMO = null;
 let DEMO_READY = false;
 
-const SAMPLE_PROMPT = 'the cat sat on the';
+const SAMPLE_PROMPT = &#x27;the cat sat on the&#x27;;
 const PLOT_WORDS = [
-  'king',
-  'queen',
-  'man',
-  'woman',
-  'boy',
-  'girl',
-  'dog',
-  'cat',
-  'bird',
-  'fish',
-  'paris',
-  'france',
-  'london',
-  'england',
-  'water',
-  'food',
-  'bread',
-  'cheese',
-  'sun',
-  'moon',
-  'star',
-  'sky',
-  'car',
-  'book',
-  'school',
-  'house',
-  'tree',
-  'flower'
-];</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Every page needs shared state — the boxes where the vocabulary, the finished model, the live learner, and the training record live while the page runs. This block creates those boxes and the small helpers every other function uses. The most important distinction in the whole file is drawn here: PRE is the finished, trained model (it only ever answers), and DEMO is the live learner (it starts knowing nothing and learns while you watch). Mix those two up and everything you see stops making sense — so when a display looks wrong, check which of the two it is reading first.</p>
+  &#x27;king&#x27;,
+  &#x27;queen&#x27;,
+  &#x27;man&#x27;,
+  &#x27;woman&#x27;,
+  &#x27;boy&#x27;,
+  &#x27;girl&#x27;,
+  &#x27;dog&#x27;,
+  &#x27;cat&#x27;,
+  &#x27;bird&#x27;,
+  &#x27;fish&#x27;,
+  &#x27;paris&#x27;,
+  &#x27;france&#x27;,
+  &#x27;london&#x27;,
+  &#x27;england&#x27;,
+  &#x27;water&#x27;,
+  &#x27;food&#x27;,
+  &#x27;bread&#x27;,
+  &#x27;cheese&#x27;,
+  &#x27;sun&#x27;,
+  &#x27;moon&#x27;,
+  &#x27;star&#x27;,
+  &#x27;sky&#x27;,
+  &#x27;car&#x27;,
+  &#x27;book&#x27;,
+  &#x27;school&#x27;,
+  &#x27;house&#x27;,
+  &#x27;tree&#x27;,
+  &#x27;flower&#x27;
+];
+</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Every page needs shared state — the boxes where the vocabulary, the finished model, the live learner, and the training record live while the page runs. This block creates those boxes and the small helpers every other function uses. The most important distinction in the whole file is drawn here: PRE is the finished, trained model (it only ever answers), and DEMO is the live learner (it starts knowing nothing and learns while you watch). Mix those two up and everything you see stops making sense — so when a display looks wrong, check which of the two it is reading first.</p>
 <p><b>Walk through it.</b> The code opens with a variable map — every key number in this file, what it is in plain words, and what it connects to — so read the map first and the code second. The map is part of app.js itself, at the very top.</p>
 <p>The file opens by importing everything from rnn.js as R. Then three tiny helpers: $ is shorthand for finding a page element by its id; fmt formats a number to a fixed number of decimals; esc escapes &amp;, &lt;, &gt; and quotes so words typed by the user cannot break the page’s HTML. setDot and setBadge update the little status dots and badges in the header. APP_VERSION is v4.8, the version of the running code. SW_CONTROLLER_AT_BOOT records which service worker controlled the page when its script first ran, so registerSW can tell a missed update from a first install. Then the shared state: VOCAB and wordToId (the word list and its lookup map), V (vocabulary size), PRE (the finished model) and PRE_READY, TRAIN_REC (the training record), DEMO (the live learner) and DEMO_READY. SAMPLE_PROMPT is “the cat sat on the”, the sentence used in every demo on the tab, and PLOT_WORDS is the 28 words drawn in the Step 2 geometry views.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Two models live on the page at once — PRE, the finished model you talk to, and DEMO, the newborn that learns live — and they are the same code with different weights, so the shared state keeps them apart explicitly: nothing about the finished model may be overwritten by the learner, and the learner’s training never touches the finished weights. The esc helper is a security rule disguised as a tiny function: anything the user types goes through it before it becomes HTML, so a typed “&lt;script&gt;” is displayed as text instead of running. And the fixed SAMPLE_PROMPT is a measurement choice: every demo on the tab asks the same sentence, so the newborn’s nonsense, the learner’s improving guesses and the finished model’s sentence are directly comparable.</p>
@@ -5868,7 +5869,7 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 <main id="physicsView" hidden>
 <header class="hero">
   <h1>Physics Condensed</h1>
-  <p class="sub">The next model: same idea as the small one on the Next Word Prediction tab, but ~50 million weights instead of 658 thousand — and trained on physics only, nothing else. It is <b>not trained yet</b>. This tab is the plan, the measured corpus, and the real tokenizer — built ready for the trained weights to be uploaded.</p>
+  <p class="sub">The next model: same idea as the small one on the Next Word Prediction tab, but ~50 million weights instead of 658 thousand — and trained on physics only, nothing else. It <b>is trained now</b>: 631 steps, 4 epochs, 330.8 million tokens seen on a free Kaggle GPU, final validation loss 3.917. The ask box at the bottom really answers from those weights.</p>
   <div class="model-card" id="pModelCard">
     <div class="model-row">
       <span class="dot" id="pCorpusDot"></span>
@@ -5876,11 +5877,11 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
     </div>
     <div class="model-row">
       <span class="dot" id="pWeightsDot"></span>
-      <span id="pWeightsBadge">Trained weights — not uploaded yet</span>
+      <span id="pWeightsBadge">Trained weights — checking…</span>
     </div>
     <div class="load-detail" id="pLoadDetail"></div>
   </div>
-  <p class="honest">Honest note: there is no physics model here yet — no weights, no answers. What is real on this tab: the corpus was actually collected and counted (112,631,995 tokens), the tokenizer was actually trained on it and really splits your sentences below, and the training plan is costed from those measured counts. The ask box at the bottom stays honest about having nothing to answer with until the weights land.</p>
+  <p class="honest">Honest note: the model is trained and its answers below are real — but a 50-million-weight model on 330 million tokens learned the pattern of physics text, not physics knowledge. It writes fluent-sounding sentences and it repeats itself; it will get specifics wrong. Never take its answers as verified facts. What is real on this tab: the corpus was actually collected and counted (112,631,995 tokens), the tokenizer was actually trained on it and really splits your sentences below, and the training run below is the real log — loss curve, samples, and all.</p>
 </header>
 
 <!-- WHY NARROWING -->
@@ -5932,7 +5933,7 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
     <div class="shape-box"><span>MLP down (per layer)</span><b>2,048 → 512</b><span>1,049,088 numbers</span></div>
   </div>
   <p>The embedding table itself is different in kind: the old one held <b>whole words</b> (10,004 × 64); this one holds <b>BPE pieces</b> (24,576 × 512). A piece can be a whole common word ("quantum"), a word part ("thermo"), or a single letter — the tokenizer below shows you. And where the ternary tab's table had only three values (−1, 0, +1), this one is full decimals again — but organised as a transformer: attention matrices that let words look at each other, and MLP matrices that do the per-word thinking, repeated 12 times.</p>
-  <p class="math-note">These are shape diagrams — labelled sizes, not drawings of real numbers. There are no trained weights yet to draw, and none are faked here. The heatmaps and 3D graphs from the Next Word Prediction tab will appear on this tab once the weights exist.</p>
+  <p class="math-note">These are shape diagrams — labelled sizes, not drawings of real numbers. The weights exist now, but this diagram shows their shapes, not their values — and no heatmap is drawn from them here, because the exported model file does not expose attention weights. See the Layers section below for what can and cannot be drawn.</p>
 </section>
 
 <!-- HOW IT'S LEARNING -->
@@ -5943,25 +5944,84 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
   <p>“The electron <b>orbits</b> the nucleus because of the electric force.”</p>
   <p>When the model is working on “orbits”, attention lets it look back at “electron” (what is orbiting) and “nucleus” (what it orbits around) — not just at the word right before it. That looking-back is what the Q, K, and V matrices do: each word asks a question (Q), every earlier word answers how relevant it is (K), and the relevant ones send their information along (V).</p>
   <p class="math-note">That sentence is an illustration of the idea, worked by hand — not measured attention weights. There is no trained model yet to measure them from, and no attention pattern on this page is presented as computed.</p>
-  <h3>The training it will go through</h3>
-  <p>One run, on Kaggle's free GPU — no card, no spend. The numbers below are updated from the measured corpus counts (the design spec estimated a smaller corpus, so the run is longer than first planned).</p>
+  <h3>The training it went through</h3>
+  <p>One run, on Kaggle's free GPU — no card, no spend. It happened Dec 3, 2026, and the numbers below are the measured result, not the plan. (The run first crashed out of memory 47 seconds in — the batch was too big for the GPU — and was restarted with a smaller batch: 8 sequences at a time instead of 32, same total tokens per step.)</p>
   <table class="sim-table">
     <tr><th>Training</th><th>Value</th></tr>
     <tr><th>Corpus (measured)</th><td>112,631,995 tokens</td></tr>
-    <tr><th>Epochs</th><td>4 (up to 4 repeats costs ~nothing; past 4, returns decay to zero)</td></tr>
-    <tr><th>Tokens seen</th><td>~330 million (82,608,861 train tokens × 4 epochs; astronomy capped at 27M)</td></tr>
-    <tr><th>Batch</th><td>0.5 million tokens per step → ~630 steps</td></tr>
+    <tr><th>Epochs</th><td>4 — four full passes over the 82.6 million training tokens (not three: the small transformer has 3 epochs, this one has 4)</td></tr>
+    <tr><th>Tokens seen</th><td>330,825,728 (82,608,861 train tokens × 4 epochs; astronomy capped at 27M)</td></tr>
+    <tr><th>Steps</th><td>631 (524,288 tokens per step: micro-batch 8 × accumulation 64)</td></tr>
     <tr><th>Optimizer</th><td>AdamW, β=(0.9, 0.95), weight decay 0.1 on matrices only</td></tr>
     <tr><th>Learning rate</th><td>Warmup 40 steps, then cosine decay, peak 1e-3 → 1e-4</td></tr>
-    <tr><th>Precision / clipping</th><td>bf16 (fp16 on the T4), gradient clip 1.0</td></tr>
-    <tr><th>Compute (estimate)</th><td>~1.0×10¹⁷ FLOPs</td></tr>
-    <tr><th>Where / how long (estimate)</th><td>Kaggle, free T4 — ~3.5 hours in one session</td></tr>
+    <tr><th>Precision / clipping</th><td>fp16 on the T4, gradient clip 1.0</td></tr>
+    <tr><th>Compute</th><td>~1.0×10¹⁷ FLOPs</td></tr>
+    <tr><th>Where / how long</th><td>Kaggle, free T4 ×2 — 195 minutes (3 hours 15 minutes)</td></tr>
+    <tr><th>Final validation loss</th><td><b>3.917</b> (perplexity about 50) — still improving at the end</td></tr>
   </table>
-  <h3>The loss curve — empty until the run happens</h3>
+  <h3>The loss curve — the real run</h3>
   <canvas id="pLossCanvas" width="640" height="180"></canvas>
-  <div class="loss-note">Validation loss on the 63 held-out physics articles, once per 100 steps — filled with real numbers after training, not before.</div>
-  <h3>What it will and won't do</h3>
-  <p>It should write fluent physics sentences and define common terms (force, energy, entropy, photon, wave function) in its own words — those patterns repeat thousands of times in the corpus. It will sometimes get specifics wrong: numbers, constants, dates, and multi-step derivations. It will not reliably answer multi-step problems — it has no calculator, no working memory beyond its 1,024-token context, and no instruction tuning, so it continues text rather than answering questions. Prompting it in question-and-answer form helps; a small fine-tune on physics Q&amp;A pairs would help more, and that is a separate job for later.</p>
+  <div class="loss-note">Validation loss on the 63 held-out physics articles, once per 100 steps — real numbers from the training log. The blue line is the honest score; the orange line is the training loss.</div>
+  <h3>What it does and doesn't do</h3>
+  <p>Measured, not predicted: it writes physics-flavoured sentences, but it repeats itself — its own training samples loop “The force of gravity is the force of gravity” over and over. It has no calculator, no working memory beyond its 1,024-token context, and no instruction tuning, so it continues text rather than answering questions. Ask it a question and it will continue the question as if it were the start of a paragraph. A small fine-tune on physics Q&amp;A pairs would help more, and that is a separate job for later.</p>
+</section>
+
+<!-- THE TRAINING TIMELINE -->
+<section class="step" id="pTimeline">
+  <div class="step-num">The training, step by step</div>
+  <h2>Four epochs — not three</h2>
+  <p>Four full passes over the training text. Each pass is one <b>epoch</b>: the model reads all 82.6 million training tokens once, in 524,288-token steps, and the loss is measured on 63 physics articles it never trained on. The small transformer on the More Layers tab has 3 epochs; this run has 4 — easy to mix up, and the timeline below is built from the real log, so it shows four. Click an epoch to see its numbers and the exact words the model wrote then.</p>
+  <div class="p-epoch-cards" id="pTimelineCards"></div>
+  <div id="pTimelineDetail"><p class="math-note">Loading the training log…</p></div>
+  <h3>Why the loop at the end is the honest result</h3>
+  <p>The loss was still falling at the end (3.94 → 3.92), so the score was still improving — but the text was not getting more varied. The loop is what a model of this size does with text of this size: it had enough capacity to learn the shape of physics sentences, and not enough to learn physics itself, so it found the most common shape in the data (“The force of gravity is the force of gravity”) and leaned on it. Falling loss means the model is learning the pattern better; the samples show which pattern it learned. That is the lesson the timeline teaches.</p>
+</section>
+
+<!-- THE LAYERS -->
+<section class="step" id="pLayers">
+  <div class="step-num">Twelve layers, 512 wide</div>
+  <h2>What each layer is made of</h2>
+  <p>The model is 12 identical blocks stacked up. A word enters at the bottom as 512 numbers and climbs one layer at a time; each layer lets it look at the other words (attention) and then thinks about it alone (the MLP). The stack below is real arithmetic — every number adds up to the 50,412,544 total.</p>
+  <div class="p-layer-stack" role="img" aria-label="Layer stack: embedding table 12,582,912 weights at the bottom, 12 layers of 3,152,384 each, final LayerNorm 1,024 at the top">
+    <div class="p-layer-row p-layer-top"><span>Final LayerNorm</span><b>1,024</b></div>
+    <div class="p-layer-row"><span>Layer 12</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 11</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 10</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 9</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 8</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 7</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 6</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 5</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 4</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 3</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 2</span><b>3,152,384</b></div>
+    <div class="p-layer-row"><span>Layer 1</span><b>3,152,384</b></div>
+    <div class="p-layer-row p-layer-emb"><span>Token embedding (tied — also the output layer)</span><b>12,582,912</b></div>
+  </div>
+  <table class="sim-table">
+    <tr><th>Inside one layer</th><th>Shape</th><th>Weights</th></tr>
+    <tr><th>LayerNorms ×2</th><td>2 × (512 + 512)</td><td>2,048</td></tr>
+    <tr><th>Attention QKV</th><td>512 × 1,536 + 1,536</td><td>787,968</td></tr>
+    <tr><th>Attention out</th><td>512 × 512 + 512</td><td>262,656</td></tr>
+    <tr><th>MLP up</th><td>512 × 2,048 + 2,048</td><td>1,050,624</td></tr>
+    <tr><th>MLP down</th><td>2,048 × 512 + 512</td><td>1,049,088</td></tr>
+    <tr><th>One layer</th><td></td><td><b>3,152,384</b></td></tr>
+    <tr><th>12 layers</th><td>12 × 3,152,384</td><td><b>37,828,608</b></td></tr>
+    <tr><th>Embedding + final LayerNorm</th><td>12,582,912 + 1,024</td><td>12,583,936</td></tr>
+    <tr><th>Total</th><td></td><td><b>50,412,544</b></td></tr>
+  </table>
+  <h3>Attention, in plain words</h3>
+  <p>Inside each layer, attention is the part where words look at each other — the Q, K, and V matrices from the “How it's learning” section above. The flow is the same for every layer:</p>
+  <div class="p-qkv-flow">
+    <div class="p-qkv-box"><span>Each word asks</span><b>Q — the question</b><span>“what am I looking for?”</span></div>
+    <div class="p-qkv-arrow">↓</div>
+    <div class="p-qkv-box"><span>Every earlier word answers</span><b>K — the label</b><span>“this is what I offer”</span></div>
+    <div class="p-qkv-arrow">↓</div>
+    <div class="p-qkv-box"><span>The best matches send their numbers</span><b>V — the message</b><span>mixed together, weighted by how well they matched</span></div>
+    <div class="p-qkv-arrow">↓</div>
+    <div class="p-qkv-box"><span>Then the MLP thinks alone</span><b>512 → 2,048 → 512</b><span>no looking at other words — just this word's own numbers</span></div>
+  </div>
+  <p class="math-note">The flow above is an illustration of the idea, worked by hand — not measured weights. This model does not expose its attention weights: the exported file returns only the final scores and the key/value cache, not the attention matrix. So no real heatmap can be drawn for it. The small model on the More Layers tab does expose its attention — its real Layer 1 vs Layer 12 heatmaps arrive with its trainer dump — and when they do, this box will show them here, labelled as the small model's: same mechanism, 64 numbers wide instead of 512.</p>
 </section>
 
 <!-- THE CORPUS -->
@@ -5991,9 +6051,9 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 <section class="step chat" id="pChat">
   <div class="step-num">Ask it</div>
   <h2>Ask the physics model</h2>
-  <p>This box is here so it is ready when the weights land. Right now it has no trained weights behind it, so it cannot answer anything — and it says so instead of faking an answer.</p>
-  <p class="math-note">The ask box lives in the bar at the bottom of the page now — next to the word count, which reads “not trained yet” until the weights land.</p>
-  <div class="chat-status" id="pAskStatus">No trained weights yet — this box becomes live when the model is trained and uploaded.</div>
+  <p>This box really answers — from the trained model, in your browser. Type a physics sentence and the model continues it, up to 40 pieces at a time. It is a continuation engine, not a question answerer: ask it “What is entropy?” and it will continue the question as if it were the start of a paragraph. Its answers are never verified facts.</p>
+  <p class="math-note">The ask box lives in the bar at the bottom of the page now — next to the word count, which reads the real shipped total: 330,825,728 words trained. Your first question downloads the 63.6 MB model file (once); later questions reuse the copy cached in this browser.</p>
+  <div class="chat-status" id="pAskStatus">Trained weights ready — ask below.</div>
   <div class="chat-log" id="pAskOut"></div>
 </section>
 
@@ -6004,11 +6064,11 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 <div class="wt-howto"><p><b>How to read this code.</b> Each box below is one piece of the file: the heading names the function and the file lines it comes from (for example, <i>rnn.js · lines 133–165</i>), the code sits on top exactly as written in the source file, and the teaching notes sit underneath it. Open a box, read the code first, then the notes — the notes walk through the code line by line, so keep the block open beside them.</p><p><b>The colours.</b> The key at the top of this walkthrough lists all eight: <span class="tk-imp">imported function</span> (defined in another file), <span class="tk-fn">function in this file</span>, <span class="tk-var">variable</span> (a named box holding a value), <span class="tk-kw">keyword</span>, <span class="tk-str">string</span> (text in quotes), <span class="tk-num">number</span>, <span class="tk-com">comment</span> (words for the reader, ignored by the machine), <span class="tk-bi">built-in</span> (supplied by the language). The same colour means the same thing in every tab, in JavaScript and in Python — and the full key is repeated in the <a href="#wt-glossary">glossary</a>. Colour is a bonus signal: the code still reads fine without it.</p><p><b>Line references and buttons.</b> A line range such as <i>lines 133–165</i> is where that piece lives in the source file, so you can find it in the real file and change it there. The <b>Copy</b> button under each block copies the code exactly as written — no colours, no line numbers — ready to paste into your own experiment. Links marked <b>Try it</b> jump to the live step on the page where that code is running, so you can see it work before you read how it works.</p><p><b>New word?</b> Every term is defined in plain words the first time it appears, and all of them are collected in the <a href="#wt-glossary">plain-words glossary</a> at the end of the Next Word Prediction tab’s walkthrough.</p></div>
 <p class="wt-note">Figures used here: the corpus on disk is 112,631,995 tokens. The live run trains on 82.6 million tokens after the astronomy cap — physics 27.1M, astronomy 27.0M, mathematics 26.5M, OpenStax 2.1M — for 4 epochs, about 330 million tokens seen, about 630 steps, about 3.5 hours on a Kaggle T4, about 12 percent of the 30 GPU-hour weekly quota.</p>
 <div class="wt-legend"><p class="wt-legend-title">How to read the colours</p><ul><li><span class="tk-imp">rnnStep</span> — Imported function: defined in another file and brought in by an import. The import line is the same colour.</li><li><span class="tk-fn">makeRnn</span> — Function in this file: defined here, called here.</li><li><span class="tk-var">loss</span> — Variable: a named box holding a number, a list, or an object.</li><li><span class="tk-kw">const</span> — Keyword: a word the language itself reserves.</li><li><span class="tk-str">"text"</span> — String: text between quotes.</li><li><span class="tk-num">42</span> — Number.</li><li><span class="tk-com">// note</span> — Comment: words for the reader, ignored by the machine.</li><li><span class="tk-bi">Math</span> — Built-in: a function or object the language ships with.</li></ul><p class="wt-legend-note">The same colour means the same thing in every tab, in JavaScript and in Python. Colour is a bonus signal — the code still reads fine without it.</p></div>
-<details class="wt-details" data-file="physics.js" data-start="1"><summary class="wt-sum">File header, small helpers and shared state — the setup every other function relies on<span class="wt-loc">physics.js · lines 1–57</span></summary>
+<details class="wt-details" data-file="physics.js" data-start="1"><summary class="wt-sum">File header, small helpers and shared state — the setup every other function relies on<span class="wt-loc">physics.js · lines 1–81</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>// VARIABLE MAP — the state this tab runs on.
 //   P_READY — true once initPhysics has run (the module loaded).
-//     The tab's sections check it before drawing anything.
+//     The tab&#x27;s sections check it before drawing anything.
 //   P_STATS — the measured corpus counts (corpus-stats.json):
 //     articles and tokens per source (physics, astronomy,
 //     mathematics, OpenStax). Feeds the corpus table and the
@@ -6017,41 +6077,58 @@ console.log(`Final val ppl: ${Math.exp(vlFinal).toFixed(1)} (float epoch-2: ~86)
 //     byteEncoder }. Powers the live &quot;try the tokenizer&quot; demo.
 //     Built from tokenizer.json; BPE_PATTERN splits text first,
 //     then bpeEncodeWord merges pairs by rank, lowest first.
-//   P_WEIGHTS_READY — true only if a manifest ever reports
-//     trained weights. Today it never does: the ~50M model is not
-//     trained yet, so the tab shows the empty loss chart and says
-//     so, instead of faking a trained model.
+//   P_TRAIN_LOG — the real training record, fetched from
+//     physics-training-log.json: the 7 logged loss points, the
+//     verbatim sample at each one, and the story of each epoch.
+//     Feeds the loss curve and the timeline. If it fails to
+//     load, the curve and the timeline say so.
+//   P_MANIFEST — the weights manifest, fetched from
+//     physics-weights-manifest.json: where the trained model
+//     file lives (in the v4.9-model release on GitHub) and its final numbers.
+//   P_WEIGHTS_READY — true once a manifest reports the trained
+//     weights are ready. The ~50M model IS trained now (Kaggle,
+//     Dec 3, 2026): 631 steps, 4 epochs, final val loss 3.917.
+//   P_SESSION — the loaded onnxruntime-web session, once the
+//     model file has downloaded. Null until the first question.
+//   P_ORT — true once the onnxruntime-web library has loaded
+//     from its CDN. The library is the engine that runs the
+//     model in the browser; it is fetched lazily, on the first
+//     question, so the page itself stays light.
+//   P_ASK_BUSY — true while the model is answering, so a second
+//     click cannot start a second generation on top of the first.
+//   P_EPOCH — which epoch the timeline detail panel shows: 1-4.
 //   BPE_PATTERN — the regex that chops text into pre-tokens
 //     before merging. Change it and the tokenizer splits words
-//     differently, so the demo's pieces stop matching tokenizer.json.
+//     differently, so the demo&#x27;s pieces stop matching tokenizer.json.
 
-// AI Brain Tests v4.6 — &quot;Physics Condensed&quot;. A new, bigger model in
-// the making: a ~50M-weight transformer trained from scratch on
-// physics text only. The model does NOT exist yet — nothing here is
-// trained, and nothing on this tab fakes a trained model. What is
-// real: the measured corpus (corpus-stats.json), the real BPE
-// tokenizer trained on that corpus (tokenizer.json — the live demo
-// below really tokenizes), and the exact parameter arithmetic from
-// the design spec.
+// AI Brain Tests v4.9 — &quot;Physics Condensed&quot;. The ~50M-weight
+// transformer, trained from scratch on physics text only, on a
+// free Kaggle GPU (Dec 3, 2026): 631 steps, 4 epochs, 330.8
+// million tokens seen, final validation loss 3.917. The trained
+// weights live in the v4.9-model GitHub release as one file (model_quantized.onnx,
+// 63,604,985 bytes); the ask box below loads that file into the
+// browser and really generates from it. Nothing here is faked:
+// the loss curve, the timeline samples, and the answers all come
+// from the real run and the real weights.
 const $ = (id) =&gt; document.getElementById(id);
 const fmt = (n, d = 2) =&gt; Number(n).toFixed(d);
 function esc(s) {
   return String(s)
-    .replace(/&amp;/g, '&amp;amp;')
-    .replace(/&lt;/g, '&amp;lt;')
-    .replace(/&gt;/g, '&amp;gt;')
-    .replace(/&quot;/g, '&amp;quot;');
+    .replace(/&amp;/g, &#x27;&amp;amp;&#x27;)
+    .replace(/&lt;/g, &#x27;&amp;lt;&#x27;)
+    .replace(/&gt;/g, &#x27;&amp;gt;&#x27;)
+    .replace(/&quot;/g, &#x27;&amp;quot;&#x27;);
 }
 function setDot(id, state) {
   const el = $(id);
   if (el)
     el.className =
-      'dot' +
-      (state === 'ready'
-        ? ' ready'
-        : state === 'failed'
-          ? ' failed'
-          : '');
+      &#x27;dot&#x27; +
+      (state === &#x27;ready&#x27;
+        ? &#x27; ready&#x27;
+        : state === &#x27;failed&#x27;
+          ? &#x27; failed&#x27;
+          : &#x27;&#x27;);
 }
 function setBadge(id, text) {
   const el = $(id);
@@ -6061,22 +6138,24 @@ function setBadge(id, text) {
 let P_READY = false;
 let P_STATS = null;
 let P_TOK = null; // { vocab, merges, byteEncoder }
-// set only if a manifest ever reports ready
+// set once the manifest reports the trained weights are ready
 let P_WEIGHTS_READY = false;
+let P_TRAIN_LOG = null; // the real training record (see above)
+let P_MANIFEST = null; // the weights manifest (see above)
+let P_SESSION = null; // the loaded onnxruntime-web session
+let P_ORT = false; // true once the onnxruntime-web library loads
+let P_ASK_BUSY = false; // true while the model is answering
+let P_EPOCH = 1; // which epoch the timeline detail panel shows
+
 </code></pre><button class="wt-copy" type="button">Copy</button>
-<div class="wt-explain"><p><b>The idea in one sentence.</b> This tab is a different scale of ambition: a roughly 50-million-parameter transformer, trained on physics text, on a free Kaggle GPU — narrowed to one subject so a small model can be coherent. This file is the browser side: it loads the corpus statistics, runs the real tokenizer demo, and honestly reports that the trained weights do not exist yet. The honesty is the point: a tab that pretended to have a model it does not have would teach nothing. Read this file as the front door to a training run that happens elsewhere, on Kaggle, in train.py.</p>
-<p><b>Walk through it.</b> A <b>token</b> is a piece of text the model reads as one numbered unit — a whole common word, or a chunk of a rare one. <b>BPE</b> (byte-pair encoding) is the method that decides what the pieces are: start from single characters, then repeatedly merge the most frequent adjacent pair, until you have a vocabulary of pieces. The comment at the top says what this file is: the code for the Physics Condensed tab in version 4.6, for a roughly 50-million-weight transformer trained from scratch on physics text only. It is blunt that the model does not exist yet and nothing here fakes one. That is still true while the Kaggle run is live: training is under way, but no trained weights have been uploaded, so this tab still has nothing to answer with. What is real, the comment says, is the measured corpus counts, the real BPE tokenizer, and the exact parameter arithmetic.</p>
+<div class="wt-explain"><p><b>The idea in one sentence.</b> This tab is a different scale of ambition: a roughly 50-million-parameter transformer, trained on physics text, on a free Kaggle GPU — narrowed to one subject so a small model can be coherent. This file is the browser side: it loads the corpus statistics, runs the real tokenizer demo, draws the real training timeline, and loads the trained weights to answer questions. The honesty is the point: a tab that pretended to have a model it does not have would teach nothing — and now that the model exists, the tab shows the real run and the real answers. The training itself happened elsewhere, on Kaggle, in train.py.</p>
+<p><b>Walk through it.</b> A <b>token</b> is a piece of text the model reads as one numbered unit — a whole common word, or a chunk of a rare one. <b>BPE</b> (byte-pair encoding) is the method that decides what the pieces are: start from single characters, then repeatedly merge the most frequent adjacent pair, until you have a vocabulary of pieces. The comment at the top says what this file is: the code for the Physics Condensed tab in version 4.9, for a roughly 50-million-weight transformer trained from scratch on physics text only. The model exists now — trained Dec 3, 2026, on Kaggle — and this file loads its weights and answers from them. What is real, the comment says, is the measured corpus counts, the real BPE tokenizer, the exact parameter arithmetic, and the real training log.</p>
 <p>Then come four tiny helpers. <b>$</b> is a shortcut for <i>document.getElementById</i>: give it an element id, get the element back. Writing it once here instead of spelling the long name out thirty times is why the rest of the file stays readable; if the lookup ever changed, there would be one place to fix. <b>fmt</b> turns a number into text with a set number of decimals (two by default). <b>esc</b> makes a string safe to put into the page by swapping the four characters that mean something in HTML (&amp;, &lt;, &gt;, and the double quote) for their harmless codes, so a piece of text can never be mistaken for page markup. If esc missed one of those characters, a strange token piece could break the page layout or, worse, be read as code — that is why all four are handled, not just the obvious two. <b>setDot</b> colours one of the little status dots in the model card at the top of the tab: green (ready) when the second argument is the word ready, red (failed) when it is failed, and plain grey for anything else — grey is the deliberate default for "unknown", so an unexpected state shows as neither good nor bad. <b>setBadge</b> writes a line of text into one of the status badges next to those dots.</p>
-<p>Finally, four shared variables. <b>P_READY</b> starts false and stops the tab setting itself up twice. <b>P_STATS</b> will hold the corpus counts once they load. <b>P_TOK</b> will hold the loaded tokenizer: its vocabulary, its merge table, and its byte-to-character map. <b>P_WEIGHTS_READY</b> starts false and only ever becomes true if a weights manifest reports the trained model is uploaded.</p>
+<p>Finally, the shared variables. <b>P_READY</b> starts false and stops the tab setting itself up twice. <b>P_STATS</b> will hold the corpus counts once they load. <b>P_TOK</b> will hold the loaded tokenizer: its vocabulary, its merge table, and its byte-to-character map. <b>P_WEIGHTS_READY</b> starts false and only becomes true if a weights manifest reports the trained model is ready. <b>P_TRAIN_LOG</b> will hold the real training record. <b>P_MANIFEST</b> will hold the weights manifest. <b>P_SESSION</b> starts null and holds the loaded model once the first question downloads it. <b>P_ORT</b> starts false and turns true once the onnxruntime-web library loads. <b>P_ASK_BUSY</b> stops two questions overlapping. <b>P_EPOCH</b> is which epoch the timeline panel shows — 1 to 4.</p>
 <p><b>Try it yourself.</b> These are wiring, not controls — there is nothing here Joseph can turn that changes what the model learns. The real controls live in train.py (see the header section there for the full map) and in the tokenizer training. What this section controls is honesty: the tab can only ever show what has actually loaded.</p>
-<p class="wt-note">See it: the two status rows in the model card at the top of the Physics tab — the corpus dot and badge, and the trained-weights dot and badge — are driven by setDot and setBadge.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="199"><summary class="wt-sum">bytesToUnicode() — the byte-to-character map that makes BPE work on raw bytes<span class="wt-loc">physics.js · lines 199–221</span></summary>
+<p class="wt-note">See it: the two status rows in the model card at the top of the Physics tab — the corpus dot and badge, and the trained-weights dot and badge — are driven by setDot and setBadge.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="244"><summary class="wt-sum">bytesToUnicode() — the byte-to-character map that makes BPE work on raw bytes<span class="wt-loc">physics.js · lines 244–261</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>// ---------- the BPE tokenizer (real — the same tokenizer.json the
-// run uses) ----------
-// Byte-level BPE, GPT-2 style. Verified in Node against the Python
-// `tokenizers` library on 12 sentences (plain, physics, unicode,
-// maths): identical pieces and ids on every one.
-function bytesToUnicode() {
+<pre class="wt-code"><code>function bytesToUnicode() {
   const bs = [];
   for (let i = 33; i &lt;= 126; i++) bs.push(i);
   for (let i = 161; i &lt;= 172; i++) bs.push(i);
@@ -6100,10 +6179,10 @@ function bytesToUnicode() {
 <p>The function builds a map from each of the 256 possible byte values to a printable character. First it collects the bytes that are already printable as characters: 33 to 126 (from ! to ~), 161 to 172, and 174 to 255. It copies that list, then walks all 256 byte values and any byte not already in the list — the control bytes, the space, and the gap bytes — gets a fresh code point starting at 256, counting upward. Finally it pairs each byte with its character in a Map and returns it.</p>
 <p>The point of the trick: BPE works on characters, but text is bytes, and some bytes are not printable characters. By giving every byte a printable stand-in character, the tokenizer can split any text at all — including maths symbols and unicode — without anything breaking or going invisible. Without this map, a byte like a newline or a control character would have no character to stand for, and the merge step would have nothing to work on. The exact ranges matter because this map is a fixed convention shared with GPT-2: change a single mapping and the browser's pieces would stop matching the ids in tokenizer.json, so the demo would show different splits from the ones the model trains on.</p>
 <p><b>Try it yourself.</b> This map is why the tokenizer can handle any sentence you type, not just plain English letters. It is frozen by the GPT-2 byte-level convention, and the knob that does exist — the vocabulary itself — lives in the tokenizer training (see the tokenizer.json section at the bottom of this page).</p>
-<p class="wt-note">See it: the tokenizer demo in the tokenizer section of the Physics tab — every split you see goes through this map.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="222"><summary class="wt-sum">BPE_PATTERN and bpeEncodeWord() — split text into pre-tokens, then merge them into pieces<span class="wt-loc">physics.js · lines 222–245</span></summary>
+<p class="wt-note">See it: the tokenizer demo in the tokenizer section of the Physics tab — every split you see goes through this map.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="262"><summary class="wt-sum">BPE_PATTERN and bpeEncodeWord() — split text into pre-tokens, then merge them into pieces<span class="wt-loc">physics.js · lines 262–285</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>const BPE_PATTERN =
-  /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+  /&#x27;s|&#x27;t|&#x27;re|&#x27;ve|&#x27;m|&#x27;ll|&#x27;d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
 
 function bpeEncodeWord(word, merges) {
   let symbols = [...word];
@@ -6111,7 +6190,7 @@ function bpeEncodeWord(word, merges) {
     let bestRank = Infinity,
       bestIdx = -1;
     for (let i = 0; i &lt; symbols.length - 1; i++) {
-      const rank = merges.get(symbols[i] + '\u0001' + symbols[i + 1]);
+      const rank = merges.get(symbols[i] + &#x27;\u0001&#x27; + symbols[i + 1]);
       if (rank !== undefined &amp;&amp; rank &lt; bestRank) {
         bestRank = rank;
         bestIdx = i;
@@ -6133,7 +6212,7 @@ function bpeEncodeWord(word, merges) {
 <p><b>Why this way — and what goes wrong the other way.</b> Why this shape? The pattern's order is doing real work. Contractions come first so "don't" splits as "don" + "'t" instead of gluing the apostrophe onto a letter run. The optional leading space is why word-starting pieces exist at all: " quantum" (space included) is one pre-token, so the merge table can learn a piece that means "quantum at the start of a word" — that is where the space-marked pieces like Ġquantum come from. Numbers are kept apart from letters so a long number like 299792458 never glues itself onto the word before it. And the merge loop's lowest-rank-first rule is what makes frequent chunks survive: the pairs the corpus used most often were learned first, so they merge first, and a rare word that never earned its own merges falls apart into small pieces the model has seen before. The invisible separator in the pair keys exists so two different pairs can never collide into the same key — without it, the pair ("ab", "c") and ("a", "bc") would look identical. The loop also always terminates: every merge shortens the symbol list by one, and it stops early when no pair is in the table.</p>
 <p><b>Try it yourself.</b> Merging the most frequent pairs first is what turns letters into familiar chunks: common physics words survive whole, rare words fall apart into pieces the model has seen before. The pattern and the merge table must match the trained tokenizer exactly (they were verified identical on 12 sentences). The real knob is at tokenizer-training time: the vocabulary size (24,576) decides how many merges exist at all — see the tokenizer.json section. Change the pattern here alone and the demo would show splits the model never trains on.</p>
 <p class="wt-note">See it: the tokenizer demo — type a sentence and the chips it produces are exactly these merges. Try a rare word and watch it shatter into pieces: that shattering is the fallback working, not a bug.</p>
-<p class="wt-xlink"><b>See also:</b> The tables it reads are shown in <a href="#wt-phys-tokenizer">tokenizer.json</a>; the plain-words version is <a href="#wt-glossary-bpe">BPE</a>.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="247"><summary class="wt-sum">tokenizePhysics(text) — turn a whole sentence into numbered pieces<span class="wt-loc">physics.js · lines 247–259</span></summary>
+<p class="wt-xlink"><b>See also:</b> The tables it reads are shown in <a href="#wt-phys-tokenizer">tokenizer.json</a>; the plain-words version is <a href="#wt-glossary-bpe">BPE</a>.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="287"><summary class="wt-sum">tokenizePhysics(text) — turn a whole sentence into numbered pieces<span class="wt-loc">physics.js · lines 287–299</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function tokenizePhysics(text) {
   const out = [];
@@ -6142,7 +6221,7 @@ function bpeEncodeWord(word, merges) {
     const bytes = new TextEncoder().encode(pt);
     const word = [...bytes]
       .map((b) =&gt; P_TOK.byteEncoder.get(b))
-      .join('');
+      .join(&#x27;&#x27;);
     for (const p of bpeEncodeWord(word, P_TOK.merges))
       out.push({ text: p, id: P_TOK.vocab[p] });
   }
@@ -6154,37 +6233,36 @@ function bpeEncodeWord(word, merges) {
 <p>The result is a list of piece-and-id pairs, in order, covering the whole sentence — the exact numbered input the model reads.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why go through bytes at all, instead of splitting the characters directly? Because a character like ö is two bytes in UTF-8, and the vocabulary's pieces are built from those byte stand-ins — the piece "rö" is really the bytes for "r" and "ö" merged. Encoding to bytes first is what makes the browser's splitting identical to the Python tokenizer's: both sides work from the same bytes, the same map, and the same merge table. And why look the id up in a plain dictionary? Because tokenizing is just a lookup once the tables exist — no learning happens here, and the id is the only thing the model ever sees. The text is for humans; the model reads the numbers.</p>
 <p><b>Try it yourself.</b> Tokenizing is the model's front door: text becomes numbers here, and everything downstream only ever sees the numbers. Any change to this function would have to match train.py's encoding exactly, or the demo and the model would be reading different inputs.</p>
-<p class="wt-note">See it: the tokenizer demo — each chip shows a piece and its #id, produced by this function.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="261"><summary class="wt-sum">loadTokenizer() — fetch tokenizer.json and get the demo ready<span class="wt-loc">physics.js · lines 261–289</span></summary>
+<p class="wt-note">See it: the tokenizer demo — each chip shows a piece and its #id, produced by this function.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="301"><summary class="wt-sum">loadTokenizer() — fetch tokenizer.json and get the demo ready<span class="wt-loc">physics.js · lines 301–328</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>async function loadTokenizer() {
   try {
-    const res = await fetch('tokenizer.json');
+    const res = await fetch(&#x27;tokenizer.json&#x27;);
     if (!res.ok)
-      throw new Error('tokenizer.json: HTTP ' + res.status);
+      throw new Error(&#x27;tokenizer.json: HTTP &#x27; + res.status);
     const j = await res.json();
     const merges = new Map();
     j.model.merges.forEach(([a, b], i) =&gt;
-      merges.set(a + '\u0001' + b, i)
+      merges.set(a + &#x27;\u0001&#x27; + b, i)
     );
     P_TOK = {
       vocab: j.model.vocab,
       merges,
       byteEncoder: bytesToUnicode()
     };
-    $('pTokBtn').disabled = false;
-    $('pTokStatus').textContent =
-      'Ready — this is the real tokenizer the training run will use: byte-level BPE, ' +
+    $(&#x27;pTokBtn&#x27;).disabled = false;
+    $(&#x27;pTokStatus&#x27;).textContent =
+      &#x27;Ready — this is the real tokenizer the training run will use: byte-level BPE, &#x27; +
       Object.keys(P_TOK.vocab).length.toLocaleString() +
-      ' pieces, trained on this corpus.';
+      &#x27; pieces, trained on this corpus.&#x27;;
     runPhysicsTokenizer();
     buildTokExamples();
   } catch (e) {
-    $('pTokStatus').textContent =
-      'The tokenizer could not load, so the live demo is off. ' +
+    $(&#x27;pTokStatus&#x27;).textContent =
+      &#x27;The tokenizer could not load, so the live demo is off. &#x27; +
       e.message;
   }
 }
-
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> This is the tokenizer you can play with: type a sentence, watch it split into pieces, each with its id. The demo runs the real thing — the same tokenizer.json the training run will use, byte-level BPE, verified against the Python tokenizers library on 12 sentences with identical pieces and ids. Decoding is the reverse trip: pieces are byte-level code points, so each one is mapped back to its bytes and read as UTF-8 — with a fallback for the awkward cases where one character was split across two pieces. Try a physics sentence, then a word with an accent, then a fraction like ½, and watch how differently the tokenizer treats them.</p>
 <p><b>Walk through it.</b> This fetches tokenizer.json, the 1.7 MB file with the vocabulary and merges. If the reply is not OK it throws an error naming the file and the HTTP status. On success it reads the JSON, builds a Map of merges — each merge pair joined with the invisible separator character, mapped to its position in the list, which is its rank — and stores the loaded tokenizer in P_TOK as the vocabulary, the merges map, and a fresh byte map from bytesToUnicode.</p>
@@ -6192,18 +6270,9 @@ function bpeEncodeWord(word, merges) {
 <p><b>Why this way — and what goes wrong the other way.</b> Why keep the button disabled until the load finishes? Because a click on an empty P_TOK would either crash or silently do nothing, and a disabled button is an honest "not yet" that needs no explanation. Why build the merge Map with the list position as the rank? Because the rank is the whole point of the merge list — position 0 merged first, so the lowest position wins in bpeEncodeWord — and a Map lookup is fast where scanning a 24,376-entry list for every pair would be slow. And why run the tokenizer immediately instead of waiting for the first click? So the demo is already alive when the tab opens, showing the default sentence split, instead of an empty box that looks broken.</p>
 <p><b>Try it yourself.</b> The tokenizer the browser demo uses is the same file the Kaggle training run uses, so the pieces you see are the pieces the model trains on. The vocabulary size (24,576 pieces) was fixed when the tokenizer was trained on a ~100 MB sample of this corpus — see the tokenizer.json section for what changing it would cost.</p>
 <p class="wt-note">See it: the tokenizer demo — the Split it button stays disabled until this finishes.</p>
-<p class="wt-xlink"><b>See also:</b> The file it fetches is shown in <a href="#wt-phys-tokenizer">tokenizer.json</a>.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="290"><summary class="wt-sum">decodePiece(p) — turn a byte-level piece back into readable text<span class="wt-loc">physics.js · lines 290–317</span></summary>
+<p class="wt-xlink"><b>See also:</b> The file it fetches is shown in <a href="#wt-phys-tokenizer">tokenizer.json</a>.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="339"><summary class="wt-sum">decodePiece(p) — turn a byte-level piece back into readable text<span class="wt-loc">physics.js · lines 339–357</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>// The tokenizer's vocab strings are byte-level code points (GPT-2
-// style): a piece like 'Ã¶' is really the two UTF-8 bytes of 'ö'. Map
-// each code point back to its byte and decode the bytes as UTF-8, or
-// 'ö' renders as mojibake ('rÃ¶'). One exception: BPE sometimes
-// splits one character across two pieces (e.g. '½' as lone bytes 0xC2
-// and 0xBD), and a lone byte is not valid UTF-8 on its own — those
-// pieces fall back to their raw byte-level glyphs ('Â', '½'), the
-// same convention GPT-2's own vocab uses. 'Ġ' is the byte for a space
-// — show it as ␣ so the word boundaries are visible.
-function decodePiece(p) {
+<pre class="wt-code"><code>function decodePiece(p) {
   if (!P_TOK.byteDecoder) {
     P_TOK.byteDecoder = new Map();
     P_TOK.byteEncoder.forEach((ch, b) =&gt;
@@ -6217,10 +6286,10 @@ function decodePiece(p) {
     if (b === undefined) bytes.push(...enc.encode(ch));
     else bytes.push(b);
   }
-  const decoded = new TextDecoder('utf-8').decode(
+  const decoded = new TextDecoder(&#x27;utf-8&#x27;).decode(
     new Uint8Array(bytes)
   );
-  return decoded.includes('\uFFFD') ? p : decoded;
+  return decoded.includes(&#x27;\uFFFD&#x27;) ? p : decoded;
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> This is the tokenizer you can play with: type a sentence, watch it split into pieces, each with its id. The demo runs the real thing — the same tokenizer.json the training run will use, byte-level BPE, verified against the Python tokenizers library on 12 sentences with identical pieces and ids. Decoding is the reverse trip: pieces are byte-level code points, so each one is mapped back to its bytes and read as UTF-8 — with a fallback for the awkward cases where one character was split across two pieces. Try a physics sentence, then a word with an accent, then a fraction like ½, and watch how differently the tokenizer treats them.</p>
@@ -6229,63 +6298,63 @@ function decodePiece(p) {
 <p><b>Why this way — and what goes wrong the other way.</b> Why build the reverse map lazily instead of up front? Because it is only needed for display, and building it costs a walk over 256 entries that the page may never need if nobody looks closely at a chip — small, but the habit is right: pay for display work only when something is displayed. Why fall back to the raw piece instead of showing the replacement character? Because a � in a chip would look like the tokenizer is broken, when in fact the piece is a legitimate half of a split character. And why does this function exist at all, given the model never needs it? Because humans read chips and models read ids — without it, every accented letter and symbol in the demo would show as mojibake, and the demo would look wrong even though the tokenization underneath was right.</p>
 <p><b>Try it yourself.</b> Display only — the model itself never needs this, because it works with ids. It exists so the chips you see read as real words. Changing it changes the chips, never the model.</p>
 <p class="wt-note">See it: the token chips in the tokenizer demo.</p>
-<p class="wt-xlink"><b>See also:</b> It inverts the map built by <a href="#wt-phys-physicsjs">bytesToUnicode()</a> on the same tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="318"><summary class="wt-sum">showPiece(p) — make spaces visible in a piece<span class="wt-loc">physics.js · lines 318–320</span></summary>
+<p class="wt-xlink"><b>See also:</b> It inverts the map built by <a href="#wt-phys-physicsjs">bytesToUnicode()</a> on the same tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="358"><summary class="wt-sum">showPiece(p) — make spaces visible in a piece<span class="wt-loc">physics.js · lines 358–360</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function showPiece(p) {
-  return decodePiece(p).replace(/Ġ/g, '␣').replace(/ /g, '␣');
+  return decodePiece(p).replace(/Ġ/g, &#x27;␣&#x27;).replace(/ /g, &#x27;␣&#x27;);
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> This is the tokenizer you can play with: type a sentence, watch it split into pieces, each with its id. The demo runs the real thing — the same tokenizer.json the training run will use, byte-level BPE, verified against the Python tokenizers library on 12 sentences with identical pieces and ids. Decoding is the reverse trip: pieces are byte-level code points, so each one is mapped back to its bytes and read as UTF-8 — with a fallback for the awkward cases where one character was split across two pieces. Try a physics sentence, then a word with an accent, then a fraction like ½, and watch how differently the tokenizer treats them.</p>
 <p><b>Walk through it.</b> One line: decode the piece, then replace every Ġ (the space byte) with ␣, and any ordinary space with ␣ as well, so word boundaries are visible in the chips instead of disappearing into blank gaps.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why bother marking spaces at all? Because a chip that starts with a space looks identical to a chip that does not — "quantum" and " quantum" would print the same, and the whole point of the demo (seeing exactly how the text was cut) would be lost at the one place it matters most, the word boundaries. The ␣ makes the invisible visible, and it costs nothing: it is a display substitution applied after decoding, so it can never change an id.</p>
 <p><b>Try it yourself.</b> Pure presentation, so you can tell where one word ends and the next begins.</p>
-<p class="wt-note">See it: the token chips in the tokenizer demo — the ␣ marks are this function.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="322"><summary class="wt-sum">runPhysicsTokenizer() — split the input box and show the chips<span class="wt-loc">physics.js · lines 322–342</span></summary>
+<p class="wt-note">See it: the token chips in the tokenizer demo — the ␣ marks are this function.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="362"><summary class="wt-sum">runPhysicsTokenizer() — split the input box and show the chips<span class="wt-loc">physics.js · lines 362–382</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function runPhysicsTokenizer() {
   if (!P_TOK) return;
-  const text = $('pTokInput').value;
+  const text = $(&#x27;pTokInput&#x27;).value;
   const toks = tokenizePhysics(text);
-  $('pTokenChips').innerHTML = toks
+  $(&#x27;pTokenChips&#x27;).innerHTML = toks
     .map(
       (t) =&gt;
-        '&lt;span class=&quot;token-chip&quot;&gt;&lt;b&gt;' +
+        &#x27;&lt;span class=&quot;token-chip&quot;&gt;&lt;b&gt;&#x27; +
         esc(showPiece(t.text)) +
-        '&lt;/b&gt;&lt;span class=&quot;tid&quot;&gt;#' +
+        &#x27;&lt;/b&gt;&lt;span class=&quot;tid&quot;&gt;#&#x27; +
         t.id +
-        '&lt;/span&gt;&lt;/span&gt;'
+        &#x27;&lt;/span&gt;&lt;/span&gt;&#x27;
     )
-    .join('');
-  $('pTokStatus').textContent =
+    .join(&#x27;&#x27;);
+  $(&#x27;pTokStatus&#x27;).textContent =
     toks.length +
-    ' piece' +
-    (toks.length === 1 ? '' : 's') +
-    ' — split live by the real BPE tokenizer (merges learned from the physics corpus). ' +
-    'A piece like &quot;quantum&quot; survives whole because it appears so often in physics text; rare words get split into smaller pieces.';
+    &#x27; piece&#x27; +
+    (toks.length === 1 ? &#x27;&#x27; : &#x27;s&#x27;) +
+    &#x27; — split live by the real BPE tokenizer (merges learned from the physics corpus). &#x27; +
+    &#x27;A piece like &quot;quantum&quot; survives whole because it appears so often in physics text; rare words get split into smaller pieces.&#x27;;
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> This is the tokenizer you can play with: type a sentence, watch it split into pieces, each with its id. The demo runs the real thing — the same tokenizer.json the training run will use, byte-level BPE, verified against the Python tokenizers library on 12 sentences with identical pieces and ids. Decoding is the reverse trip: pieces are byte-level code points, so each one is mapped back to its bytes and read as UTF-8 — with a fallback for the awkward cases where one character was split across two pieces. Try a physics sentence, then a word with an accent, then a fraction like ½, and watch how differently the tokenizer treats them.</p>
 <p><b>Walk through it.</b> If the tokenizer has not loaded yet, do nothing. Otherwise read the text from the input box, tokenize it, and render the chips: each piece becomes a chip with the piece in bold (escaped, then passed through showPiece) and its id beside it as a small #number. Then the status line reports how many pieces the sentence split into — piece or pieces, singular handled — and explains that the split was done live by the real BPE tokenizer, that a piece like quantum survives whole because it appears so often in physics text, and that rare words get split into smaller pieces.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why show the id next to every piece? Because the id is the actual input to the model — the text is just the label. A reader who only sees words would think the model reads English; the #number is the reminder that it reads a list of integers. Why escape the piece text before putting it in the chip? Because a piece could contain characters that mean something in HTML, and user-typed text must never be able to rewrite the page. And why does the status line explain the quantum case in words? Because the demo's lesson is frequency: the tokenizer's vocabulary is a league table of what this corpus says most, and a word's fate — whole piece or shattered fragments — is decided by how often it appears.</p>
 <p><b>Try it yourself.</b> This is the live demo itself: what you type becomes pieces and ids, in front of you. Try it: a common physics word stays whole, a rare name shatters, and a long number splits into digit chunks. One measured demo result from the v4.6.2 check: "Schrödinger's cat" splits so that "rö" is piece #4622 — the ö correctly survives as part of a merged piece instead of mojibake.</p>
-<p class="wt-note">See it: the tokenizer demo — the chips and the count line under the input box.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="344"><summary class="wt-sum">buildTokExamples() — the five example-sentence buttons<span class="wt-loc">physics.js · lines 344–365</span></summary>
+<p class="wt-note">See it: the tokenizer demo — the chips and the count line under the input box.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="384"><summary class="wt-sum">buildTokExamples() — the five example-sentence buttons<span class="wt-loc">physics.js · lines 384–405</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function buildTokExamples() {
-  const el = $('pTokExamples');
+  const el = $(&#x27;pTokExamples&#x27;);
   if (!el) return;
   const ex = [
-    'The photon has energy',
-    'What is entropy?',
-    'F = ma',
-    'An electron orbits the nucleus',
-    'The speed of light is 299792458 metres per second'
+    &#x27;The photon has energy&#x27;,
+    &#x27;What is entropy?&#x27;,
+    &#x27;F = ma&#x27;,
+    &#x27;An electron orbits the nucleus&#x27;,
+    &#x27;The speed of light is 299792458 metres per second&#x27;
   ];
-  el.innerHTML = '';
+  el.innerHTML = &#x27;&#x27;;
   ex.forEach((s) =&gt; {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '“' + s + '”';
-    b.addEventListener('click', () =&gt; {
-      $('pTokInput').value = s;
+    const b = document.createElement(&#x27;button&#x27;);
+    b.type = &#x27;button&#x27;;
+    b.textContent = &#x27;“&#x27; + s + &#x27;”&#x27;;
+    b.addEventListener(&#x27;click&#x27;, () =&gt; {
+      $(&#x27;pTokInput&#x27;).value = s;
       runPhysicsTokenizer();
     });
     el.appendChild(b);
@@ -6296,33 +6365,31 @@ function decodePiece(p) {
 <p><b>Walk through it.</b> If the examples element is missing, do nothing. Otherwise take five fixed sentences — The photon has energy; What is entropy?; F = ma; An electron orbits the nucleus; The speed of light is 299792458 metres per second — clear the examples area, and for each one create a button labelled with the sentence in curly quotes. Clicking a button fills the input box with that sentence and runs the tokenizer on it.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why these five? Each one exercises a different corner of the tokenizer: a plain physics sentence, a question (punctuation handling), a formula (single letters, symbols, and the equals sign), a sentence with a less common word (orbits), and a long number (digit splitting — 299792458 is nine digits, and BPE cuts numbers into chunks rather than swallowing them whole). Why build the buttons with createElement and addEventListener instead of writing button HTML as a string? Because the sentence text then stays text — it can never be mistaken for markup, so a sentence containing a quote or a bracket cannot break the page. And why clear the area first? So calling this twice (if the tokenizer were ever reloaded) would not stack a second set of buttons under the first.</p>
 <p><b>Try it yourself.</b> Shortcuts so you can see the splits without typing: a wordy sentence, a question, a formula, and a long number. The sentences are only shortcuts — anything you type yourself goes through exactly the same code.</p>
-<p class="wt-note">See it: the example buttons under the token chips in the tokenizer demo.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="58"><summary class="wt-sum">loadCorpusStats() — fetch the measured corpus counts<span class="wt-loc">physics.js · lines 58–84</span></summary>
+<p class="wt-note">See it: the example buttons under the token chips in the tokenizer demo.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="83"><summary class="wt-sum">loadCorpusStats() — fetch the measured corpus counts<span class="wt-loc">physics.js · lines 83–107</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>
-// ---------- the measured corpus ----------
-async function loadCorpusStats() {
+<pre class="wt-code"><code>async function loadCorpusStats() {
   try {
-    const res = await fetch('corpus-stats.json');
+    const res = await fetch(&#x27;corpus-stats.json&#x27;);
     if (!res.ok)
-      throw new Error('corpus-stats.json: HTTP ' + res.status);
+      throw new Error(&#x27;corpus-stats.json: HTTP &#x27; + res.status);
     P_STATS = await res.json();
-    setDot('pCorpusDot', 'ready');
+    setDot(&#x27;pCorpusDot&#x27;, &#x27;ready&#x27;);
     setBadge(
-      'pCorpusBadge',
-      'Corpus — measured: ' +
+      &#x27;pCorpusBadge&#x27;,
+      &#x27;Corpus — measured: &#x27; +
         P_STATS.totals.articles.toLocaleString() +
-        ' articles, ' +
+        &#x27; articles, &#x27; +
         P_STATS.totals.tokens.toLocaleString() +
-        ' tokens'
+        &#x27; tokens&#x27;
     );
     renderCorpusStats();
   } catch (e) {
-    setDot('pCorpusDot', 'failed');
-    setBadge('pCorpusBadge', 'Corpus — could not load: ' + e.message);
-    const el = $('pCorpusStats');
+    setDot(&#x27;pCorpusDot&#x27;, &#x27;failed&#x27;);
+    setBadge(&#x27;pCorpusBadge&#x27;, &#x27;Corpus — could not load: &#x27; + e.message);
+    const el = $(&#x27;pCorpusStats&#x27;);
     if (el)
       el.textContent =
-        'The corpus counts could not load. ' + e.message;
+        &#x27;The corpus counts could not load. &#x27; + e.message;
   }
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
@@ -6331,68 +6398,68 @@ async function loadCorpusStats() {
 <p>On success it paints the corpus dot green, writes a badge reading Corpus — measured, with the article count and the token count formatted with commas, and calls renderCorpusStats to fill in the table. On failure it paints the dot red, writes a badge saying the corpus could not load (with the error message), and puts a plain sentence saying the same thing into the corpus area on the page, so the tab never silently shows stale numbers.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Why fetch the numbers instead of typing them into this file? Because then there is exactly one source of truth: if the corpus is ever rebuilt and the counts change, the tab follows automatically, and nobody has to remember to update two places. And why treat a failed fetch as a visible red state instead of quietly leaving the old text? Because a missing file and a stale file look identical on screen — the red dot is what tells them apart. The throw on a non-OK reply matters for the same reason: without it, a 404 error page would be fed to the JSON parser, which would fail with a confusing message instead of naming the file and the status.</p>
 <p><b>Try it yourself.</b> The counts this loads are the measured ones: 112,631,995 tokens on disk, counted by the real tokenizer — not an estimate. To change what is counted you rebuild the corpus (see the corpus build), not this file.</p>
-<p class="wt-note">See it: the corpus table in the corpus section of the Physics tab, and the top row of the model card.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="86"><summary class="wt-sum">renderCorpusStats() — build the corpus table from the loaded counts<span class="wt-loc">physics.js · lines 86–146</span></summary>
+<p class="wt-note">See it: the corpus table in the corpus section of the Physics tab, and the top row of the model card.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="109"><summary class="wt-sum">renderCorpusStats() — build the corpus table from the loaded counts<span class="wt-loc">physics.js · lines 109–169</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function renderCorpusStats() {
-  const el = $('pCorpusStats');
+  const el = $(&#x27;pCorpusStats&#x27;);
   if (!el || !P_STATS) return;
   const s = P_STATS.sources,
     t = P_STATS.totals;
   const rows = [
     [
-      'Physics (Wikipedia)',
+      &#x27;Physics (Wikipedia)&#x27;,
       s.physics.articles,
       s.physics.tokens,
-      '24.1%'
+      &#x27;24.1%&#x27;
     ],
     [
-      'Astronomy (Wikipedia)',
+      &#x27;Astronomy (Wikipedia)&#x27;,
       s.astronomy.articles,
       s.astronomy.tokens,
-      '50.5%'
+      &#x27;50.5%&#x27;
     ],
     [
-      'Mathematics (Wikipedia)',
+      &#x27;Mathematics (Wikipedia)&#x27;,
       s.mathematics.articles,
       s.mathematics.tokens,
-      '23.5%'
+      &#x27;23.5%&#x27;
     ],
     [
-      'OpenStax textbooks',
-      s.openstax.articles + ' books',
+      &#x27;OpenStax textbooks&#x27;,
+      s.openstax.articles + &#x27; books&#x27;,
       s.openstax.tokens,
-      '1.8%'
+      &#x27;1.8%&#x27;
     ]
   ];
   el.innerHTML =
-    '&lt;table class=&quot;sim-table&quot;&gt;&lt;tr&gt;&lt;th&gt;Source&lt;/th&gt;&lt;th&gt;Articles&lt;/th&gt;&lt;th&gt;Tokens&lt;/th&gt;&lt;th&gt;Share&lt;/th&gt;&lt;/tr&gt;' +
+    &#x27;&lt;table class=&quot;sim-table&quot;&gt;&lt;tr&gt;&lt;th&gt;Source&lt;/th&gt;&lt;th&gt;Articles&lt;/th&gt;&lt;th&gt;Tokens&lt;/th&gt;&lt;th&gt;Share&lt;/th&gt;&lt;/tr&gt;&#x27; +
     rows
       .map(
         ([k, a, tk, sh]) =&gt;
-          '&lt;tr&gt;&lt;th&gt;' +
+          &#x27;&lt;tr&gt;&lt;th&gt;&#x27; +
           k +
-          '&lt;/th&gt;&lt;td&gt;' +
-          (typeof a === 'number' ? a.toLocaleString() : a) +
-          '&lt;/td&gt;&lt;td&gt;' +
+          &#x27;&lt;/th&gt;&lt;td&gt;&#x27; +
+          (typeof a === &#x27;number&#x27; ? a.toLocaleString() : a) +
+          &#x27;&lt;/td&gt;&lt;td&gt;&#x27; +
           tk.toLocaleString() +
-          '&lt;/td&gt;&lt;td&gt;' +
+          &#x27;&lt;/td&gt;&lt;td&gt;&#x27; +
           sh +
-          '&lt;/td&gt;&lt;/tr&gt;'
+          &#x27;&lt;/td&gt;&lt;/tr&gt;&#x27;
       )
-      .join('') +
-    '&lt;tr&gt;&lt;th&gt;Total&lt;/th&gt;&lt;td&gt;&lt;b&gt;' +
+      .join(&#x27;&#x27;) +
+    &#x27;&lt;tr&gt;&lt;th&gt;Total&lt;/th&gt;&lt;td&gt;&lt;b&gt;&#x27; +
     t.articles.toLocaleString() +
-    '&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;' +
+    &#x27;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&#x27; +
     t.tokens.toLocaleString() +
-    '&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;100%&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;' +
-    '&lt;div style=&quot;color:#9aa0b0;font-size:0.85rem;margin-top:6px&quot;&gt;Split for training: train.bin ' +
+    &#x27;&lt;/b&gt;&lt;/td&gt;&lt;td&gt;&lt;b&gt;100%&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;&#x27; +
+    &#x27;&lt;div style=&quot;color:#9aa0b0;font-size:0.85rem;margin-top:6px&quot;&gt;Split for training: train.bin &#x27; +
     t.train_tokens.toLocaleString() +
-    ' tokens · val.bin ' +
+    &#x27; tokens · val.bin &#x27; +
     t.val_tokens.toLocaleString() +
-    ' tokens (' +
+    &#x27; tokens (&#x27; +
     P_STATS.split.val_bin.articles +
-    ' whole held-out physics articles, chosen by sha1 order — ' +
-    'so the test measures new articles, not memorised ones).&lt;/div&gt;';
+    &#x27; whole held-out physics articles, chosen by sha1 order — &#x27; +
+    &#x27;so the test measures new articles, not memorised ones).&lt;/div&gt;&#x27;;
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> Before training a 50-million-parameter model you count what you are feeding it — and this tab shows the counting. The corpus statistics are the measured facts: how many articles, how many tokens, how the text is split. The training run is capped to about 82.6 million tokens, a deliberate narrowing: a small model trained on a focused subject can be coherent where the same model trained on everything would be noise. The lesson: in machine learning, choosing what <i>not</i> to train on is as much a decision as choosing what to train on.</p>
@@ -6401,169 +6468,550 @@ async function loadCorpusStats() {
 <p>Two things worth knowing about why it is written this way. First, the guard: without it, opening the tab before the stats arrive would crash on missing data instead of waiting. Second, a small wart to be aware of — the shares (24.1%, 50.5%, 23.5%, 1.8%) are literal strings typed into this code, not computed from the numbers next to them. The counts come from the file, but the percentages do not: if corpus-stats.json ever changed, the counts would update and the percentages would quietly go stale. The validation note is the opposite — it reads the numbers live from the file, so it stays true.</p>
 <p>One thing to notice: the shares in this table (astronomy 50.5 percent) describe what is on disk. The training run does not use all of it — astronomy is capped at its first 27 million tokens, so the run trains on roughly a third physics, a third astronomy, a third maths, and a little OpenStax. The cap lives in train.py, in the MIX table.</p>
 <p><b>Try it yourself.</b> The corpus is the model's whole education. What is in this table is exactly what the model will read, minus the capped astronomy tail. The split itself — which 63 articles are held out — was decided when the corpus was built (deterministic sha1 order), not by this file.</p>
-<p class="wt-note">See it: the corpus table in the corpus section of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="148"><summary class="wt-sum">loadWeightsManifest() — check whether the trained weights exist yet<span class="wt-loc">physics.js · lines 148–188</span></summary>
+<p class="wt-note">See it: the corpus table in the corpus section of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="176"><summary class="wt-sum">loadWeightsManifest() — check whether the trained weights exist yet<span class="wt-loc">physics.js · lines 176–228</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>// ---------- the trained-weights loader (weights do not exist yet)
-// ----------
-async function loadWeightsManifest() {
-  // There is no trained model yet. This fetch is expected to 404
-  // until the weights are uploaded; a 404 is a normal state here, not
-  // an error, and it must not spam the console.
+<pre class="wt-code"><code>async function loadWeightsManifest() {
   try {
-    const res = await fetch('physics-weights-manifest.json');
+    const res = await fetch(&#x27;physics-weights-manifest.json&#x27;);
     if (!res.ok) {
       setWeightsNotReady(
-        'No manifest found (HTTP ' +
+        &#x27;No manifest found (HTTP &#x27; +
           res.status +
-          ') — the trained weights have not been uploaded yet.'
+          &#x27;) — the page cannot find where the trained weights live.&#x27;
       );
       return;
     }
     const m = await res.json();
-    if (m &amp;&amp; m.status === 'ready' &amp;&amp; m.files) {
+    if (m &amp;&amp; m.status === &#x27;ready&#x27; &amp;&amp; m.files &amp;&amp; m.model_url) {
+      P_MANIFEST = m;
       P_WEIGHTS_READY = true;
-      setDot('pWeightsDot', 'ready');
+      setDot(&#x27;pWeightsDot&#x27;, &#x27;ready&#x27;);
       setBadge(
-        'pWeightsBadge',
-        'Trained weights — ready (' + esc(String(m.files)) + ')'
+        &#x27;pWeightsBadge&#x27;,
+        &#x27;Trained weights — ready (&#x27; + esc(String(m.files)) + &#x27;)&#x27;
       );
-      $('pLoadDetail').textContent =
-        'The trained physics model is uploaded. In-browser answering is not built yet, so the ask box below still cannot answer.';
-      $('pAskStatus').textContent =
-        'Trained weights found — but the in-browser answering is not built yet, so this box cannot answer.';
+      $(&#x27;pLoadDetail&#x27;).textContent =
+        &#x27;Trained on Kaggle, Dec 3, 2026: &#x27; +
+        m.steps +
+        &#x27; steps, &#x27; +
+        m.epochs +
+        &#x27; epochs, &#x27; +
+        Number(m.tokens_seen).toLocaleString() +
+        &#x27; tokens seen in &#x27; +
+        m.minutes +
+        &#x27; minutes. Final validation loss &#x27; +
+        m.val_loss +
+        &#x27; (perplexity about &#x27; +
+        m.perplexity +
+        &#x27;). The model file is &#x27; +
+        (m.model_bytes / 1048576).toFixed(1) +
+        &#x27; MB on &#x27; +
+        m.host +
+        &#x27; — it downloads on your first question, then stays cached in this browser.&#x27;;
+      $(&#x27;pAskStatus&#x27;).textContent =
+        &#x27;Trained weights ready — ask below. Your first question downloads the 63.6 MB model file (once), then the model answers from its own weights, in your browser.&#x27;;
     } else {
       setWeightsNotReady(
-        'Manifest found but no trained weights listed — not uploaded yet.'
+        &#x27;Manifest found but it does not point at a model file.&#x27;
       );
     }
   } catch (e) {
     // Network failure (offline, etc.) — same honest state, no console
     // noise.
     setWeightsNotReady(
-      'Could not reach the weights manifest — the trained weights have not been uploaded yet.'
+      &#x27;Could not reach the weights manifest — the trained weights cannot be found right now.&#x27;
     );
   }
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
 <div class="wt-explain"><p><b>The idea in one sentence.</b> Loading is the boring part that everything else depends on — and it has an order, because each piece depends on the last. The vocabulary has to arrive before anything can be tokenized; the weights have to arrive before the finished model can answer; the training record has to arrive before the loss chart can be drawn. Each loader fetches one file, checks it actually arrived, and puts it in the shared state. The failure mode to notice: if a file is missing, the loader says so in plain words on the page instead of crashing silently. That honesty is a design choice, repeated all through this file.</p>
-<p><b>Walk through it.</b> The divider comment warns that the trained-weights loader is for weights that do not exist yet. The function fetches <i>physics-weights-manifest.json</i>. The comment explains the key point: a 404 here is a normal state, not an error, and it must not spam the console — the file simply is not there until someone uploads the trained model.</p>
-<p>If the reply is not OK, it calls setWeightsNotReady with a message naming the HTTP status and saying the weights have not been uploaded yet, and stops. If the reply is fine it reads the JSON, and only if the manifest says status ready and lists files does it flip P_WEIGHTS_READY to true, paint the weights dot green, write a badge saying the weights are ready (with the file list, escaped for safety), and update two pieces of text: the detail line under the model card, and the ask-box status — both saying the weights are uploaded but the in-browser answering is not built yet, so the ask box still cannot answer.</p>
-<p>Anything else — a manifest that exists but lists no weights, or a network failure such as being offline — falls through to the same honest not-ready state, with a message saying so. The catch block deliberately stays quiet about it in the console.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> Why is a 404 treated as normal here but as a red failure in loadCorpusStats? Because the two files have opposite meanings: the corpus stats are supposed to exist, so their absence is a real problem, while the weights manifest is supposed <i>not</i> to exist until the run finishes and someone uploads the export. Treating the expected case as an error would fill the console with noise every time anyone opened the tab, and noise is what hides real errors. And why does even the ready path still refuse to answer? Because uploading weights and building the answering code are two separate jobs — the weights are data, the answering (transformers.js plus ONNX, wired into the page) is code that has not been written yet. Flipping the dot green must never imply the box works.</p>
-<p><b>Try it yourself.</b> No weights exist yet, so this function will always take the not-ready path until the live Kaggle run finishes and the export is uploaded. The switch that matters is that upload, not anything in this code.</p>
-<p class="wt-note">See it: the second row of the model card at the top of the Physics tab, and the status line under the ask box.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="189"><summary class="wt-sum">setWeightsNotReady(detail) — the honest not-ready state for the weights<span class="wt-loc">physics.js · lines 189–197</span></summary>
+<p><b>Walk through it.</b> The divider comment says this loader is for the trained weights, and a 404 here is an error state now, not a normal one: the model is trained and its manifest ships with the page. The function fetches <i>physics-weights-manifest.json</i>. If the reply is not OK, it calls setWeightsNotReady with a message naming the HTTP status and saying the page cannot find where the weights live, and stops.</p>
+<p>If the reply is fine it reads the JSON, and only if the manifest says status ready, lists files, and gives a model URL does it flip P_WEIGHTS_READY to true, store the manifest in P_MANIFEST, paint the weights dot green, and write a badge with the file list. Then it fills in the detail line under the model card with the real run numbers — 631 steps, 4 epochs, 330,825,728 tokens seen in 195 minutes, final validation loss 3.917 — and the size and host of the model file, so the reader knows the 63.6 MB download is coming on the first question. The ask-box status changes too: the weights are ready, ask below.</p>
+<p>Anything else — a manifest that exists but points at no model file, or a network failure such as being offline — falls through to the same honest not-ready state, with a message saying so. The catch block deliberately stays quiet about it in the console.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why does the ready path write the run numbers into the page instead of just saying “ready”? Because a green dot is a claim, and the numbers are the evidence. The manifest is the one file that knows what the run measured, so the loader reports it verbatim — steps, epochs, tokens, minutes, loss — instead of hard-coding the same numbers in two places where they could drift apart. And why store the whole manifest in P_MANIFEST instead of just the URL? Because the answering code needs the numbers too: the first-question message quotes the 63.6 MB download, and the error messages need to know where the file was supposed to come from.</p>
+<p><b>Try it yourself.</b> Open the model card at the top of the tab: the second row should say the weights are ready and show the file. If it says the manifest cannot be found, the page cannot reach its own files — the model is trained, but this copy of the page cannot prove it.</p>
+<p class="wt-note">See it: the second row of the model card at the top of the Physics tab, and the status line under the ask box.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="229"><summary class="wt-sum">setWeightsNotReady(detail) — the honest not-ready state for the weights<span class="wt-loc">physics.js · lines 229–237</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>function setWeightsNotReady(detail) {
-  setDot('pWeightsDot', '');
-  setBadge('pWeightsBadge', 'Trained weights — not uploaded yet');
-  const el = $('pLoadDetail');
+  setDot(&#x27;pWeightsDot&#x27;, &#x27;&#x27;);
+  setBadge(&#x27;pWeightsBadge&#x27;, &#x27;Trained weights — not uploaded yet&#x27;);
+  const el = $(&#x27;pLoadDetail&#x27;);
   if (el)
     el.textContent =
       detail +
-      ' The model has not been trained yet, so there is nothing to load.';
+      &#x27; The model itself is trained — this is a loading problem, not a missing model.&#x27;;
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
-<div class="wt-explain"><p><b>The idea in one sentence.</b> These functions are honest placeholders, and they are worth studying as a pattern. The weights do not exist yet, the ask box cannot answer yet, the loss chart is empty — and instead of faking any of it, each function says so, in plain words on the page. A demo that admits what it cannot do teaches more than a demo that pretends. When the Kaggle run finishes, these are the functions that change: the manifest will find weights, the chart will have a curve, the ask box will have something to ask. Until then, they hold the space honestly.</p>
-<p><b>Walk through it.</b> This is the single place that paints the weights as not ready. It clears the dot back to plain grey, writes the badge Trained weights — not uploaded yet, and fills the detail line under the model card with the message it was given, plus the sentence that the model has not been trained yet, so there is nothing to load.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> Why funnel every not-ready path through one tiny function instead of repeating those three lines wherever they are needed? Because then the not-ready state has exactly one spelling. If the wording or the dot ever changes, it changes once, and — more importantly — no code path can accidentally invent a different, rosier version of "not ready". A function that finds no weights cannot claim a model exists, because the only thing it is allowed to do is call this.</p>
-<p><b>Try it yourself.</b> Every path that finds no weights ends up here, so the tab can never accidentally claim a model exists.</p>
-<p class="wt-note">See it: the second row of the model card at the top of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="367"><summary class="wt-sum">wireAskBox() — the ask box that honestly cannot answer yet<span class="wt-loc">physics.js · lines 367–391</span></summary>
+<div class="wt-explain"><p><b>The idea in one sentence.</b> One function, one spelling of “not ready”. Every path that cannot find the weights ends up here, so the tab can never accidentally claim a model exists.</p>
+<p><b>Walk through it.</b> This is the single place that paints the weights as not ready. It clears the dot back to plain grey, writes the badge “Trained weights — not uploaded yet”, and fills the detail line under the model card with the message it was given, plus the sentence that the model itself is trained — this is a loading problem, not a missing model.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why funnel every not-ready path through one tiny function instead of repeating those three lines wherever they are needed? Because then the not-ready state has exactly one spelling. If the wording or the dot ever changes, it changes once, and — more importantly — no code path can accidentally invent a different, rosier version of “not ready”. A function that finds no weights cannot claim a model exists, because the only thing it is allowed to do is call this.</p>
+<p><b>Try it yourself.</b> Every path that finds no weights ends up here, so the tab can never accidentally claim a model exists. The badge text is deliberately blunt: “not uploaded yet” means this page cannot show you weights, not that the model does not exist.</p>
+<p class="wt-note">See it: the second row of the model card at the top of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="415"><summary class="wt-sum">wireAskBox() — the ask box that answers from the real model<span class="wt-loc">physics.js · lines 415–459</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>// ---------- the ask box (no trained weights yet — it says so
-// plainly) ----------
-function wireAskBox() {
-  const btn = $('pAskBtn'),
-    input = $('pAskInput'),
-    out = $('pAskOut');
+<pre class="wt-code"><code>function wireAskBox() {
+  const btn = $(&#x27;pAskBtn&#x27;),
+    input = $(&#x27;pAskInput&#x27;),
+    out = $(&#x27;pAskOut&#x27;);
   if (!btn || !input || !out) return;
-  const notReady = () =&gt; {
-    if (P_WEIGHTS_READY) {
+  const ask = async () =&gt; {
+    const q = input.value.trim();
+    if (!q) {
       out.innerHTML =
-        '&lt;b&gt;Weights uploaded, answering not built yet.&lt;/b&gt; The trained model files exist, but the ' +
-        'in-browser answering (transformers.js + ONNX) is a separate job that has not been built — so this box ' +
-        'still cannot answer. Your question was not sent anywhere.';
+        &#x27;&lt;b&gt;Type a question first.&lt;/b&gt; Try “The force of gravity is” — a physics sentence the model has seen a thousand variations of.&#x27;;
       return;
     }
+    if (!P_WEIGHTS_READY || !P_MANIFEST) {
+      out.innerHTML =
+        &#x27;&lt;b&gt;No trained weights to answer with.&lt;/b&gt; The model file could not be found — the page cannot reach its manifest. Your question was not sent anywhere.&#x27;;
+      return;
+    }
+    if (P_ASK_BUSY) return;
+    P_ASK_BUSY = true;
+    btn.disabled = true;
     out.innerHTML =
-      '&lt;b&gt;No trained weights yet.&lt;/b&gt; This box will answer from the physics model once it is trained ' +
-      'and uploaded — right now there is no model here to answer you. The training run has not started yet ' +
-      '(Kaggle, free, about 3.5 hours once it runs). Your question was not sent anywhere.';
+      &#x27;&lt;b&gt;Thinking…&lt;/b&gt; &#x27; +
+      (P_SESSION
+        ? &#x27;The model is already loaded — generating now.&#x27;
+        : &#x27;First question: downloading the 63.6 MB model file and loading it into this browser. This happens once; later questions reuse it.&#x27;);
+    try {
+      const text = await generatePhysics(q, 40);
+      out.innerHTML =
+        &#x27;&lt;b&gt;Model:&lt;/b&gt; &#x27; +
+        esc(text) +
+        &#x27;&lt;div class=&quot;math-note&quot; style=&quot;margin-top:8px&quot;&gt;Generated live from the trained weights, in your browser — nothing was sent anywhere. The model continues text; it does not know facts. Check anything it says.&lt;/div&gt;&#x27;;
+    } catch (e) {
+      out.innerHTML =
+        &#x27;&lt;b&gt;Could not answer.&lt;/b&gt; &#x27; +
+        esc(e.message) +
+        &#x27; Your question was not sent anywhere.&#x27;;
+    }
+    P_ASK_BUSY = false;
+    btn.disabled = false;
   };
-  btn.addEventListener('click', notReady);
-  input.addEventListener('keydown', (e) =&gt; {
-    if (e.key === 'Enter') notReady();
+  btn.addEventListener(&#x27;click&#x27;, ask);
+  input.addEventListener(&#x27;keydown&#x27;, (e) =&gt; {
+    if (e.key === &#x27;Enter&#x27;) ask();
   });
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
-<div class="wt-explain"><p><b>The idea in one sentence.</b> These functions are honest placeholders, and they are worth studying as a pattern. The weights do not exist yet, the ask box cannot answer yet, the loss chart is empty — and instead of faking any of it, each function says so, in plain words on the page. A demo that admits what it cannot do teaches more than a demo that pretends. When the Kaggle run finishes, these are the functions that change: the manifest will find weights, the chart will have a curve, the ask box will have something to ask. Until then, they hold the space honestly.</p>
-<p><b>Walk through it.</b> The divider comment says it plainly: the ask box, with no trained weights yet. The function grabs the Ask button, the question input, and the output area, and does nothing if any of them is missing. Inside it defines notReady, the function that runs whenever someone asks a question.</p>
-<p>If weights were uploaded, notReady says so — weights uploaded, answering not built yet — and explains that the in-browser answering (transformers.js plus ONNX) is a separate job that has not been built, so the box still cannot answer, and that the question was not sent anywhere. Otherwise it says there are no trained weights yet, that the box will answer from the physics model once it is trained and uploaded, and that right now there is no model here to answer. It also says the training run has not started yet, on Kaggle, free, giving a duration for the run. Either way it ends with the same reassurance: your question was not sent anywhere. The button click and the Enter key both call notReady.</p>
-<p>Two things about why it is written this way. First, the refusal is the feature: a box that fakes an answer with a lookup or a canned paragraph would be worse than a box that says no, because it would teach the reader to trust output that was never computed. The box never sends the question anywhere, so there is also nothing to leak — that sentence is a privacy promise, not decoration. Second, one line in the code's own message is now out of date, and the code is shown verbatim so it stays that way until someone edits the source: the message says the training run "has not started yet", but the live Kaggle run started on the evening of Dec 2 and is running now, at about 3.5 hours for the capped run. The box still cannot answer either way — no weights have been uploaded, and the answering code is still unbuilt — but the reason is no longer "the run hasn't started".</p>
-<p><b>Try it yourself.</b> The ask box is a placeholder with manners: it refuses to fake an answer, and it never sends your question off to anything. The two switches that will one day make it work are both outside this function: the trained export being uploaded, and the transformers.js answering code being built.</p>
-<p class="wt-note">See it: the ask box at the bottom of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="393"><summary class="wt-sum">drawEmptyLoss() — the loss chart, honestly empty until the run happens<span class="wt-loc">physics.js · lines 393–426</span></summary>
+<div class="wt-explain"><p><b>The idea in one sentence.</b> One question, one continuation. The model was trained to guess the next piece, not to answer questions — so the box feeds it your words and lets it continue them, the same way it continued its training text.</p>
+<p><b>Walk through it.</b> The divider comment states the deal plainly: the box answers from the real model, and it will sometimes be wrong. The function grabs the Ask button, the question input, and the output area, and wires one async function — ask — to both the button click and the Enter key. Ask reads the question and trims it; an empty question gets a hint (“Try ‘The force of gravity is’”). If the weights are not ready it says so and sends nothing anywhere. If a generation is already running (P_ASK_BUSY), a second click is ignored. Otherwise it locks the button, shows a “Thinking…” line — different text for the first question (downloading the model) and later ones (already loaded) — and awaits generatePhysics with a 40-piece limit. The answer is escaped and shown with a warning that it was generated live and is not a verified fact; a failure shows the error message instead. Then the button unlocks.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why lock the button while generating? Because a second click would start a second generation on the same model session, and the two would interleave their pieces into one garbled answer. The lock is the whole concurrency control — one question at a time, no queue, no race. And why escape the answer? Because the model writes text, and text can contain characters that mean something in HTML; esc makes sure the model's words are displayed, never executed. And why does the box never send the question anywhere? Because the model runs in this browser — there is nowhere to send it to, and that sentence is a privacy promise, not decoration.</p>
+<p><b>Try it yourself.</b> Type “The force of gravity is” and press Ask. The first question takes a while — the 63.6 MB model downloads and loads — and then the model continues your sentence. Ask it a question (“What is entropy?”) and watch it continue the question instead of answering it: that is the model doing exactly what it was trained to do.</p>
+<p class="wt-note">See it: the ask box at the bottom of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="469"><summary class="wt-sum">drawLossCurve() — the real loss curve from the training log<span class="wt-loc">physics.js · lines 469–549</span></summary>
 <div class="wt-grid">
-<pre class="wt-code"><code>// ---------- the loss-curve area: an honest empty state ----------
-function drawEmptyLoss() {
-  const cv = $('pLossCanvas');
+<pre class="wt-code"><code>function drawLossCurve() {
+  const cv = $(&#x27;pLossCanvas&#x27;);
   if (!cv) return;
-  const ctx = cv.getContext('2d');
+  const ctx = cv.getContext(&#x27;2d&#x27;);
   const W = cv.width,
     H = cv.height;
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = '#262b36';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(8.5, 8.5, W - 17, H - 17);
-  ctx.strokeStyle = '#232833';
-  for (let i = 1; i &lt; 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(8, 8 + ((H - 16) * i) / 4);
-    ctx.lineTo(W - 8, 8 + ((H - 16) * i) / 4);
-    ctx.stroke();
+  const pts =
+    (P_TRAIN_LOG &amp;&amp; P_TRAIN_LOG.logged_points) || [];
+  if (!pts.length) {
+    ctx.strokeStyle = &#x27;#262b36&#x27;;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(8.5, 8.5, W - 17, H - 17);
+    ctx.fillStyle = &#x27;#9aa0b0&#x27;;
+    ctx.font = &#x27;14px system-ui, sans-serif&#x27;;
+    ctx.textAlign = &#x27;center&#x27;;
+    ctx.fillText(
+      &#x27;The training log has not loaded — no curve to draw yet.&#x27;,
+      W / 2,
+      H / 2 - 6
+    );
+    ctx.font = &#x27;12px system-ui, sans-serif&#x27;;
+    ctx.fillText(
+      &#x27;Validation loss on the 63 held-out physics articles, once per 100 steps.&#x27;,
+      W / 2,
+      H / 2 + 16
+    );
+    ctx.textAlign = &#x27;left&#x27;;
+    return;
   }
-  ctx.fillStyle = '#9aa0b0';
-  ctx.font = '14px system-ui, sans-serif';
-  ctx.textAlign = 'center';
+  const lo =
+    Math.min(...pts.map((p) =&gt; p.val_loss)) - 0.3;
+  const hi =
+    Math.max(...pts.map((p) =&gt; p.val_loss)) + 0.3;
+  const maxStep = pts[pts.length - 1].step;
+  const X = (s) =&gt; 44 + (s / maxStep) * (W - 54);
+  const Y = (v) =&gt; 12 + ((hi - v) / (hi - lo)) * (H - 36);
+  ctx.strokeStyle = &#x27;#262b36&#x27;;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(44.5, 11.5, W - 54, H - 34);
+  ctx.fillStyle = &#x27;#9aa0b0&#x27;;
+  ctx.font = &#x27;11px system-ui, sans-serif&#x27;;
+  ctx.textAlign = &#x27;right&#x27;;
+  for (let i = 0; i &lt;= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4;
+    ctx.fillText(fmt(v, 1), 40, Y(v) + 4);
+  }
+  ctx.textAlign = &#x27;left&#x27;;
+  const line = (key, color) =&gt; {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach((p, i) =&gt; {
+      if (i === 0) ctx.moveTo(X(p.step), Y(p[key]));
+      else ctx.lineTo(X(p.step), Y(p[key]));
+    });
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = color;
+    pts.forEach((p) =&gt; {
+      ctx.beginPath();
+      ctx.arc(X(p.step), Y(p[key]), 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  };
+  line(&#x27;val_loss&#x27;, &#x27;#5b8def&#x27;);
+  line(&#x27;train_loss&#x27;, &#x27;#e07a5f&#x27;);
+  ctx.fillStyle = &#x27;#5b8def&#x27;;
+  ctx.font = &#x27;13px system-ui, sans-serif&#x27;;
+  ctx.fillText(&#x27;— Validation loss (held-out articles)&#x27;, 52, H - 6);
+  ctx.fillStyle = &#x27;#e07a5f&#x27;;
+  ctx.fillText(&#x27;— Training loss&#x27;, 280, H - 6);
+  const last = pts[pts.length - 1];
+  ctx.fillStyle = &#x27;#e8eaf0&#x27;;
+  ctx.font = &#x27;12px system-ui, sans-serif&#x27;;
   ctx.fillText(
-    'No training yet — this chart fills with the real loss curve after the run.',
-    W / 2,
-    H / 2 - 6
+    &#x27;Final: val &#x27; + fmt(last.val_loss, 3) + &#x27; at step &#x27; + last.step,
+    X(last.step) - 120,
+    Y(last.val_loss) - 10
   );
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.fillText(
-    'Validation loss on the 63 held-out physics articles, once per 100 steps.',
-    W / 2,
-    H / 2 + 16
-  );
-  ctx.textAlign = 'left';
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
-<div class="wt-explain"><p><b>The idea in one sentence.</b> These functions are honest placeholders, and they are worth studying as a pattern. The weights do not exist yet, the ask box cannot answer yet, the loss chart is empty — and instead of faking any of it, each function says so, in plain words on the page. A demo that admits what it cannot do teaches more than a demo that pretends. When the Kaggle run finishes, these are the functions that change: the manifest will find weights, the chart will have a curve, the ask box will have something to ask. Until then, they hold the space honestly.</p>
-<p><b>Walk through it.</b> The divider comment calls this what it is: the loss-curve area, an honest empty state. The function gets the loss canvas and does nothing if it is missing. It takes the canvas's 2D drawing context, its width and height, clears the whole canvas, and draws a dark border rectangle inset by 8.5 pixels, then three horizontal grid lines dividing the height into quarters.</p>
-<p>Then it writes two lines of grey centred text: No training yet — this chart fills with the real loss curve after the run, and underneath, in smaller text, Validation loss on the 63 held-out physics articles, once per 100 steps. Finally it resets the text alignment to left so nothing later inherits the centred setting.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> Why draw an empty chart with words instead of leaving the canvas blank, or drawing a plausible-looking curve? A blank canvas looks broken, and a fake curve would be a lie — the reader would have no way to know it was invented. The two lines of text do the honest job: they say what will fill the space, what the number will be (validation loss, the score on unseen articles), and how often it is measured (once per 100 steps — that "100" is the eval_every setting in train.py, so the chart's density is decided by the training recipe, not by this drawing code). The reset of text alignment at the end is housekeeping with a purpose: canvas settings persist, and a later drawing routine that forgot to set its own alignment would silently inherit centred text.</p>
-<p><b>Try it yourself.</b> An empty chart is the honest version of a chart: it says what will fill it and when, instead of drawing a fake curve. When the live run finishes, training_log.jsonl will carry one validation-loss point per 100 steps, and those points are what fill this canvas.</p>
-<p class="wt-note">See it: the loss canvas in the How it is learning section of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="428"><summary class="wt-sum">initPhysics() — start the tab up, once<span class="wt-loc">physics.js · lines 428–440</span></summary>
+<div class="wt-explain"><p><b>The idea in one sentence.</b> Two lines, seven points, no guessing. The validation loss (blue) is the honest score — measured on 63 physics articles the model never trained on. The training loss (orange) is the training signal. Both fell the whole run.</p>
+<p><b>Walk through it.</b> The divider comment says this draws the real run from its log. The function takes the loss canvas and its drawing context, clears it, and reads the logged points from P_TRAIN_LOG. If there are no points yet — the log file has not loaded — it draws the honest empty state: a bordered box saying the log has not loaded, instead of a made-up curve. With points, it works out the vertical range from the lowest to the highest validation loss (with a 0.3 margin), and the horizontal range from step 0 to the last step, 631. Then it draws the border and five tick labels along the left edge, and plots both series the same way: a line through the points, a dot on each logged point, and a legend at the bottom. The final point gets a label: “Final: val 3.917 at step 631”.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why plot training loss at all, when validation loss is the honest score? Because the gap between them tells you whether the model is memorising or learning. Here the two fall together — training 4.38 to 2.89, validation 5.97 to 3.92 — so the model is genuinely improving on new text, not just memorising the training text. If training loss fell while validation loss rose, that would be overfitting, and the chart would show it. And why dots on every point? Because the log only has 7 points — the lines between them are straight joins, not measured values, and the dots say which numbers are real.</p>
+<p><b>Try it yourself.</b> The curve is in the “How it's learning” section. Compare the two lines at step 100 and at step 631: the gap narrows from about 1.6 to about 1.0, and both are still falling at the end — the run stopped because the epochs ran out, not because the model stopped learning.</p>
+<p class="wt-note">See it: the loss canvas in the How it is learning section of the Physics tab.</p></div></div></details><details class="wt-details" data-file="physics.js" data-start="551"><summary class="wt-sum">initPhysics() — start the tab up, once<span class="wt-loc">physics.js · lines 551–564</span></summary>
 <div class="wt-grid">
 <pre class="wt-code"><code>export async function initPhysics() {
   if (P_READY) return;
   P_READY = true;
-  drawEmptyLoss();
+  drawLossCurve();
   wireAskBox();
-  $('pTokInput').addEventListener('input', () =&gt; {
+  loadTrainingLog();
+  $(&#x27;pTokInput&#x27;).addEventListener(&#x27;input&#x27;, () =&gt; {
     if (P_TOK) runPhysicsTokenizer();
   });
-  $('pTokBtn').addEventListener('click', runPhysicsTokenizer);
+  $(&#x27;pTokBtn&#x27;).addEventListener(&#x27;click&#x27;, runPhysicsTokenizer);
   loadCorpusStats();
   loadTokenizer();
   loadWeightsManifest();
 }
 </code></pre><button class="wt-copy" type="button">Copy</button>
-<div class="wt-explain"><p><b>The idea in one sentence.</b> Starting the tab up, once: load the corpus statistics, check for weights, get the tokenizer demo ready, wire the ask box. It runs once, and it is honest about what is not ready yet — the weights do not exist, and the tab says so instead of pretending. When the Kaggle run finishes, this is the function that changes: the manifest will find weights, and the tab will stop being a promise and start being a model.</p>
-<p><b>Walk through it.</b> The tab's entry point, exported so the page can call it. The P_READY guard at the top makes it a no-op if it has already run, so opening the tab twice cannot set everything up twice. It marks the tab ready, draws the empty loss chart, wires the ask box, and attaches two listeners: typing in the tokenizer input re-tokenizes live (only once the tokenizer has loaded), and clicking the Split it button tokenizes on demand.</p>
-<p>Then it kicks off the three loaders, all at once, without waiting for each other: the corpus stats, the tokenizer, and the weights manifest. Each one updates its own part of the page whenever it finishes.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> Why the guard? Without it, a second visit to the tab would attach a second set of listeners — typing would tokenize twice, the Ask button would answer twice — and the three loaders would fire again for no reason. Why fire the three loads in parallel instead of one after another? Because they are independent: the corpus table, the tokenizer demo, and the weights badge touch different parts of the page, so waiting for the slowest (the 1.7 MB tokenizer file) before starting the others would only make the tab feel slower. Each loader owns its own corner, so a failure in one — say the weights manifest 404s, which is expected — cannot block or break the other two. And why attach the input listener before the tokenizer has loaded, guarded by an "if P_TOK" check inside, instead of attaching it after the load? So the wiring is all in one place, and the guard is what makes early typing safe: keystrokes before the load simply do nothing.</p>
-<p><b>Try it yourself.</b> This is the whole tab booting: empty chart, honest ask box, live tokenizer listeners, and three background loads. Everything it starts is covered in the sections above; everything it can change is decided by the files those loaders fetch.</p>
+<div class="wt-explain"><p><b>The idea in one sentence.</b> Starting the tab up, once: load the corpus statistics, check for weights, get the tokenizer demo ready, wire the ask box, load the training log. It runs once. The tab is a model now, not a promise: the manifest finds weights, the training log fills the curve and the timeline, and the ask box answers.</p>
+<p><b>Walk through it.</b> The tab's entry point, exported so the page can call it. The P_READY guard at the top makes it a no-op if it has already run, so opening the tab twice cannot set everything up twice. It marks the tab ready, draws the loss chart (empty until the log loads), wires the ask box, starts the training-log load, and attaches two listeners: typing in the tokenizer input re-tokenizes live (only once the tokenizer has loaded), and clicking the Split it button tokenizes on demand.</p>
+<p>Then it kicks off the loaders, all at once, without waiting for each other: the corpus stats, the tokenizer, the weights manifest, and the training log. Each one updates its own part of the page whenever it finishes.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why the guard? Without it, a second visit to the tab would attach a second set of listeners — typing would tokenize twice, the Ask button would answer twice — and the loaders would fire again for no reason. Why fire the loads in parallel instead of one after another? Because they are independent: the corpus table, the tokenizer demo, the weights badge, and the timeline touch different parts of the page, so waiting for the slowest (the 1.7 MB tokenizer file) before starting the others would only make the tab feel slower. Each loader owns its own corner, so a failure in one — say the training log is slow — cannot block or break the others. And why attach the input listener before the tokenizer has loaded, guarded by an “if P_TOK” check inside, instead of attaching it after the load? So the wiring is all in one place, and the guard is what makes early typing safe: keystrokes before the load simply do nothing.</p>
+<p><b>Try it yourself.</b> This is the whole tab booting: the loss chart, the timeline, the ask box, live tokenizer listeners, and four background loads. Everything it starts is covered in the sections above; everything it can change is decided by the files those loaders fetch.</p>
 <p class="wt-note">See it: everything on the Physics tab — this function is what switches it on.</p></div></div></details>
+</section>
+<section class="step wt-section" id="wt-phys-answering">
+<h2>physics.js — the training log, the timeline, and answering from the real model</h2>
+<p class="wt-intro">The eight functions below are the v4.9 additions: the training-log loader that feeds both the loss curve and the timeline, the two timeline functions, and the five functions that load the trained model and generate real answers from it. Everything they show comes from physics-training-log.json (verbatim from the Kaggle log) or from the model itself — no number here is typed in by hand.</p>
+<details class="wt-details" data-file="physics.js" data-start="571"><summary class="wt-sum">loadTrainingLog() — fetch the real run, point by point<span class="wt-loc">physics.js · lines 571–590</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function loadTrainingLog() {
+  try {
+    const res = await fetch(&#x27;physics-training-log.json&#x27;);
+    if (!res.ok)
+      throw new Error(
+        &#x27;physics-training-log.json: HTTP &#x27; + res.status
+      );
+    P_TRAIN_LOG = await res.json();
+    drawLossCurve();
+    renderTimeline();
+  } catch (e) {
+    const el = $(&#x27;pTimelineDetail&#x27;);
+    if (el)
+      el.innerHTML =
+        &#x27;&lt;p class=&quot;math-note&quot;&gt;The training log could not load: &#x27; +
+        esc(e.message) +
+        &#x27; — the timeline and the loss curve cannot draw without it.&lt;/p&gt;&#x27;;
+    drawLossCurve();
+  }
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> The run already happened; this function just goes and gets its diary. One small file, seven logged points, everything the loss curve and the timeline need.</p>
+<p><b>Walk through it.</b> The function fetches <i>physics-training-log.json</i>. If the reply is not OK it throws an error naming the HTTP status. Otherwise it reads the JSON into P_TRAIN_LOG, and then — in this order — draws the loss curve and renders the timeline, because both of those read P_TRAIN_LOG and the data has to land before they can draw. If the fetch fails, the catch writes an honest message into the timeline detail panel (the error message escaped, so it displays as text) and still calls drawLossCurve, so the chart draws its honest empty state instead of staying blank.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why one fetch feeding two drawings, instead of each drawing fetching its own copy? Because then the curve and the timeline could never disagree: they read the same object in memory, so a slow network cannot give one of them newer data than the other. And why call drawLossCurve in the catch as well as after a success? So a missing log file shows the “log has not loaded” box instead of an empty canvas that looks broken — the failure is visible, in the same place the chart would be.</p>
+<p><b>Try it yourself.</b> The loss curve and the timeline both fill in when the log loads. Take the page offline and reload: both say plainly that the log could not load, and neither invents a curve.</p>
+<p class="wt-note">See it: the loss canvas and the timeline in the “How it is learning” section of the Physics tab.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="598"><summary class="wt-sum">renderTimeline() — one card per epoch<span class="wt-loc">physics.js · lines 598–627</span></summary><div class="wt-grid"><pre class="wt-code"><code>function renderTimeline() {
+  const cards = $(&#x27;pTimelineCards&#x27;);
+  const detail = $(&#x27;pTimelineDetail&#x27;);
+  if (!cards || !detail || !P_TRAIN_LOG) return;
+  const log = P_TRAIN_LOG;
+  cards.innerHTML = &#x27;&#x27;;
+  for (let e = 1; e &lt;= 4; e++) {
+    const pts = log.logged_points.filter(
+      (p) =&gt; p.epoch === e
+    );
+    const vals = pts.map((p) =&gt; p.val_loss);
+    const range =
+      vals.length &gt; 1
+        ? fmt(Math.max(...vals), 2) +
+          &#x27; → &#x27; +
+          fmt(Math.min(...vals), 2)
+        : fmt(vals[0], 2);
+    const b = document.createElement(&#x27;button&#x27;);
+    b.type = &#x27;button&#x27;;
+    b.className =
+      &#x27;p-epoch-card&#x27; + (e === P_EPOCH ? &#x27; primary&#x27; : &#x27;&#x27;);
+    b.innerHTML =
+      &#x27;&lt;b&gt;Epoch &#x27; + e + &#x27;&lt;/b&gt;&lt;span&gt;&#x27; +
+      esc(log.epoch_boundaries[&#x27;epoch_&#x27; + e]) +
+      &#x27;&lt;/span&gt;&lt;span&gt;Val loss &#x27; + range + &#x27;&lt;/span&gt;&#x27;;
+    b.addEventListener(&#x27;click&#x27;, () =&gt; selectEpoch(e));
+    cards.appendChild(b);
+  }
+  selectEpoch(P_EPOCH);
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Four buttons, computed — never typed. Each card shows the epoch's step range and how far validation loss fell inside it.</p>
+<p><b>Walk through it.</b> The function grabs the cards container and the detail panel, and stops if either is missing or the log has not loaded yet. It clears the cards, then loops e from 1 to 4: it filters the logged points to that epoch, takes their validation losses, and builds a range string — if there is more than one point, the highest followed by an arrow and the lowest, each to two decimals; a single point just shows its own value. It creates a button, class <i>p-epoch-card</i> (plus <i>primary</i> if this is the selected epoch), with three lines inside: the bold “Epoch e”, the step range from log.epoch_boundaries, and the “Val loss” range. Clicking the button calls selectEpoch(e). Finally it calls selectEpoch(P_EPOCH) so the detail panel is filled for whichever epoch is selected.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why compute the numbers from the log instead of typing “Epoch 1, steps 1–158” into the HTML? Because then the cards can never drift from the log: if the log ever changed, the cards would follow it. The step ranges come from epoch_boundaries in the same file, for the same reason. And why buttons instead of plain boxes? Because they are clickable — a keyboard user can tab to them and press Enter, and a screen reader announces them as controls, not decoration.</p>
+<p><b>Try it yourself.</b> Click each card in turn: the detail panel changes, and the selected card highlights. Epoch 1's card reads “Val loss 5.97” (one logged point); epoch 4's reads “4.04 → 3.92”.</p>
+<p class="wt-note">See it: the four epoch cards under the loss curve in the “How it is learning” section.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="629"><summary class="wt-sum">selectEpoch(e) — fill the detail panel for one epoch<span class="wt-loc">physics.js · lines 629–687</span></summary><div class="wt-grid"><pre class="wt-code"><code>function selectEpoch(e) {
+  P_EPOCH = e;
+  const log = P_TRAIN_LOG;
+  const detail = $(&#x27;pTimelineDetail&#x27;);
+  const cards = $(&#x27;pTimelineCards&#x27;);
+  if (!log || !detail) return;
+  if (cards) {
+    cards.querySelectorAll(&#x27;button&#x27;).forEach((b, i) =&gt; {
+      b.classList.toggle(&#x27;primary&#x27;, i + 1 === e);
+    });
+  }
+  const pts = log.logged_points.filter((p) =&gt; p.epoch === e);
+  const samples = log.samples_verbatim.filter(
+    (s) =&gt; s.epoch === e
+  );
+  const story = log.story_per_epoch[&#x27;epoch_&#x27; + e];
+  let html =
+    &#x27;&lt;h4&gt;Epoch &#x27; +
+    e +
+    &#x27; — &#x27; +
+    esc(log.epoch_boundaries[&#x27;epoch_&#x27; + e]) +
+    &#x27;&lt;/h4&gt;&#x27; +
+    &#x27;&lt;p&gt;&#x27; +
+    esc(story) +
+    &#x27;&lt;/p&gt;&#x27; +
+    &#x27;&lt;table class=&quot;sim-table&quot;&gt;&lt;tr&gt;&lt;th&gt;Step&lt;/th&gt;&lt;th&gt;Minutes&lt;/th&gt;&#x27; +
+    &#x27;&lt;th&gt;Tokens seen&lt;/th&gt;&lt;th&gt;Learning rate&lt;/th&gt;&#x27; +
+    &#x27;&lt;th&gt;Train loss&lt;/th&gt;&lt;th&gt;Val loss&lt;/th&gt;&lt;/tr&gt;&#x27;;
+  pts.forEach((p) =&gt; {
+    html +=
+      &#x27;&lt;tr&gt;&lt;th&gt;&#x27; +
+      p.step +
+      &#x27;&lt;/th&gt;&lt;td&gt;&#x27; +
+      p.elapsed_min +
+      &#x27;&lt;/td&gt;&lt;td&gt;&#x27; +
+      (p.tokens_seen_m * 1000000).toLocaleString() +
+      &#x27;&lt;/td&gt;&lt;td&gt;&#x27; +
+      p.lr +
+      &#x27;&lt;/td&gt;&lt;td&gt;&#x27; +
+      fmt(p.train_loss, 4) +
+      &#x27;&lt;/td&gt;&lt;td&gt;&lt;b&gt;&#x27; +
+      fmt(p.val_loss, 4) +
+      &#x27;&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&#x27;;
+  });
+  html += &#x27;&lt;/table&gt;&lt;h4&gt;What it actually wrote&lt;/h4&gt;&#x27;;
+  samples.forEach((s) =&gt; {
+    html +=
+      &#x27;&lt;p class=&quot;p-sample&quot;&gt;Step &#x27; +
+      s.step +
+      &#x27;: “&#x27; +
+      esc(s.sample) +
+      &#x27;”&lt;/p&gt;&#x27;;
+  });
+  html +=
+    &#x27;&lt;p class=&quot;math-note&quot;&gt;Verbatim from the training log — &#x27; +
+    &#x27;including the broken bits. Nothing here is cleaned up &#x27; +
+    &#x27;or reworded.&lt;/p&gt;&#x27;;
+  detail.innerHTML = html;
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> One epoch, everything about it: the story, the numbers, and the exact words the model wrote then.</p>
+<p><b>Walk through it.</b> The function records the chosen epoch in P_EPOCH, grabs the log, the detail panel and the cards, and stops if the log or the panel is missing. It toggles the <i>primary</i> class on the cards, so the button for epoch e is the highlighted one. Then it filters the logged points and the verbatim samples to this epoch, and takes the story from log.story_per_epoch. It builds one long HTML string: a heading with the epoch number and step range, the story paragraph (escaped), a table with Step, Minutes, Tokens seen, Learning rate, Train loss and Val loss — tokens shown with thousands separators from tokens_seen_m times a million, validation loss in bold because it is the honest score — then a “What it actually wrote” heading and each sample as its own paragraph, in quotes, escaped. A footer note says the samples are verbatim from the log, broken bits included, nothing cleaned up. The whole string is set into the panel at once.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why build one string and set it once, instead of adding rows one at a time? Because the browser then paints once, not once per row — and, more importantly, the panel can never be caught half-filled. Why escape the story and the samples? Because the log is data, not markup: a stray “&lt;” in a sample must display as a character, never become a tag. And why is validation loss bold? Because it is the number that decides whether the model got better — training loss is the training signal, validation loss is the score.</p>
+<p><b>Try it yourself.</b> Compare epoch 1 with epoch 4: the samples go from word salad to the gravity loop, and the table shows the learning rate falling from 0.000978 to 0.0001 — the run cools down as it finishes, the way a cosine schedule should.</p>
+<p class="wt-note">See it: the detail panel under the epoch cards.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="694"><summary class="wt-sum">decodePhysicsIds(ids) — turn the model's numbers back into words<span class="wt-loc">physics.js · lines 694–705</span></summary><div class="wt-grid"><pre class="wt-code"><code>function decodePhysicsIds(ids) {
+  if (!P_TOK) return &#x27;&#x27;;
+  if (!P_TOK.idToPiece) {
+    P_TOK.idToPiece = {};
+    for (const [piece, id] of Object.entries(P_TOK.vocab))
+      P_TOK.idToPiece[id] = piece;
+  }
+  const joined = ids
+    .map((id) =&gt; P_TOK.idToPiece[id] || &#x27;&#x27;)
+    .join(&#x27;&#x27;);
+  return decodePiece(joined);
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> The reverse of tokenizing. The model answers in numbers; this turns the numbers back into words.</p>
+<p><b>Walk through it.</b> If the tokenizer has not loaded, there is no vocabulary to look ids up in, so the function returns an empty string. Otherwise it builds the reverse map the first time it is needed: the vocabulary maps piece to id, so it inverts it — id to piece — and caches it on P_TOK as idToPiece, so the next call reuses it. Then it maps each id to its piece (an unknown id becomes an empty string, not an error), joins the pieces into one string, and runs decodePiece on it — the same byte-decode the tokenizer demo uses — so “Ġ” becomes a space again and maths symbols come back whole.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why build the reverse map lazily and cache it, instead of building it when the tokenizer loads? Because nothing needs it until the first answer arrives, and the vocabulary has 24,576 entries — rebuilding that map for every answer would waste work on every question. And why does an unknown id become an empty string instead of throwing? Because a bad id should cost one piece of the answer, not the whole answer.</p>
+<p><b>Try it yourself.</b> Every word the ask box shows you passed through here: the model produced a list of numbers, and this function turned them back into the sentence you read.</p>
+<p class="wt-note">See it: the ask box answer, at the bottom of the Physics tab.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="707"><summary class="wt-sum">loadOrtScript() — load the model-running engine, lazily<span class="wt-loc">physics.js · lines 707–749</span></summary><div class="wt-grid"><pre class="wt-code"><code>// ---------- load onnxruntime-web, lazily, from its CDN ----------
+// Why not transformers.js: that library loads a model from a
+// Hugging Face-style folder (config.json, tokenizer.json, and
+// an onnx/ subfolder all at one address). Our model is one file
+// in a GitHub release, not a folder — so we call the engine underneath
+// transformers.js directly. onnxruntime-web is that engine: the
+// same library, without the folder assumption.
+// One thread on purpose: the threaded build needs special
+// headers (COOP/COEP) that GitHub Pages does not send, so it
+// cannot run here. One thread with SIMD (single-instruction,
+// multiple-data — one CPU step doing several numbers at once)
+// works everywhere, just slower.
+const ORT_URL =
+  &#x27;https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js&#x27;;
+const ORT_WASM_PATH =
+  &#x27;https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/&#x27;;
+function loadOrtScript() {
+  if (P_ORT) return Promise.resolve();
+  if (window.ort) {
+    P_ORT = true;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) =&gt; {
+    const s = document.createElement(&#x27;script&#x27;);
+    s.src = ORT_URL;
+    s.onload = () =&gt; {
+      const ort = window.ort;
+      ort.env.wasm.wasmPaths = ORT_WASM_PATH;
+      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.simd = true;
+      P_ORT = true;
+      resolve();
+    };
+    s.onerror = () =&gt;
+      reject(
+        new Error(
+          &#x27;The onnxruntime-web library could not be loaded &#x27; +
+            &#x27;from its CDN — check the connection and try again.&#x27;
+        )
+      );
+    document.head.appendChild(s);
+  });
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> The engine arrives only when it is needed — on the first question, not on page load. Pinned to version 1.17.3, one thread, SIMD on.</p>
+<p><b>Walk through it.</b> The comment block first, because it carries the decision: transformers.js was not used, because that library loads a model from a Hugging Face-style folder — config.json, tokenizer.json, and an onnx/ subfolder all at one address — and this model is one file in a GitHub release, not a folder. So the code calls the engine underneath transformers.js directly: onnxruntime-web, the same library, without the folder assumption. One thread on purpose: the threaded build needs special headers (COOP/COEP) that GitHub Pages does not send, so it cannot run here. One thread with SIMD — single-instruction, multiple-data, one CPU step doing several numbers at once — works everywhere, just slower. The two constants pin the download: ORT_URL is the library itself (onnxruntime-web@1.17.3, 542 KB), ORT_WASM_PATH is the matching folder the .wasm files come from. Then the function: if P_ORT is already true, resolve at once; if window.ort already exists (loaded some other way), mark it and resolve. Otherwise it creates a &lt;script&gt; tag, sets its source, and on load points the wasm files at the CDN folder, sets one thread and SIMD on, marks P_ORT, and resolves. On error it rejects with a plain-words message: the library could not be loaded from its CDN, check the connection and try again. The tag is appended to document.head.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why load lazily instead of in the page header? Because the library plus its wasm file is about 11 MB — making every visitor pay that on page load, when most will never ask a question, would be rude. Why pin 1.17.3 exactly, instead of “latest”? Because 1.19.2 and 1.31.1 do not ship the single-threaded wasm build at all — only the threaded one, which cannot run on GitHub Pages. An unpinned “latest” would silently break the tab the day the CDN moved on. And why return a promise? So two first questions at once share one load instead of loading the library twice.</p>
+<p><b>Try it yourself.</b> The first question is slow — the library and the model both download — and the second is fast. Nothing on this tab visibly changes when the engine loads; the first question's “downloading the model” message is this function working.</p>
+<p class="wt-note">See it: the ask box — nothing visible, but the first question's wait is this function plus the model download.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="757"><summary class="wt-sum">fetchModelBytes() — download the 63.6 MB model once, cache it<span class="wt-loc">physics.js · lines 757–787</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function fetchModelBytes() {
+  const url = P_MANIFEST.model_url;
+  try {
+    const cache = await caches.open(
+      &#x27;ai-brain-physics-model&#x27;
+    );
+    const hit = await cache.match(url);
+    if (hit) return await hit.arrayBuffer();
+    const res = await fetch(url);
+    if (!res.ok)
+      throw new Error(
+        &#x27;The model file could not be downloaded (HTTP &#x27; +
+          res.status +
+          &#x27;). The model file may not be in the release yet.&#x27;
+      );
+    cache.put(url, res.clone()).catch(() =&gt; {});
+    return await res.arrayBuffer();
+  } catch (e) {
+    if (String(e.message).indexOf(&#x27;could not be downloaded&#x27;) !== -1)
+      throw e;
+    const res = await fetch(url);
+    if (!res.ok)
+      throw new Error(
+        &#x27;The model file could not be downloaded (HTTP &#x27; +
+          res.status +
+          &#x27;). The model file may not be in the release yet — &#x27; +
+          &#x27;add model_quantized.onnx to the v4.9-model release and reload.&#x27;
+      );
+    return await res.arrayBuffer();
+  }
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> 63.6 MB, downloaded once. The browser's own cache remembers it, so the second question never downloads again.</p>
+<p><b>Walk through it.</b> The URL comes from P_MANIFEST.model_url — the manifest is the one place that knows where the model lives. First it tries the browser's cache: it opens the cache named <i>ai-brain-physics-model</i> and looks the URL up. A hit returns the stored bytes at once. A miss fetches the URL; if the reply is not OK it throws, naming the HTTP status and saying the model file may not be in the release yet. On success it stores a copy with cache.put — on a <i>clone</i> of the response, because a response body can only be read once and this code needs one copy for the cache and one for the caller — and the put is allowed to fail silently (.catch(() =&gt; {})) so a full cache cannot break the download. Then it returns the bytes. If anything in that first attempt throws for a reason other than the download itself — the cache is unavailable in private mode, for example — the catch retries with a plain fetch, and its error message adds the fix: add model_quantized.onnx to the v4.9-model release and reload.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> The clone is the subtle line: without it, caching would consume the body and the caller would get nothing — the model would download and then vanish. The fallback matters for the same reason the honest placeholders matter: in private mode caches.open throws, and without the catch the tab would report “no model” when a plain download would have worked. And why cache by URL in a named cache instead of the service worker's cache? Because the model is cross-origin (a GitHub release, not the page itself) and 63.6 MB — the service worker caches the page's own files; the model gets its own named cache that the page manages directly.</p>
+<p><b>Try it yourself.</b> The first question downloads about 63.6 MB. Reload the page and ask again: no download this time — the cached copy answers. Clear the site data and the next question downloads it again.</p>
+<p class="wt-note">See it: the first question's wait, and the network tab in dev tools if you open it.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="790"><summary class="wt-sum">ensurePhysicsSession() — build the loaded model once, reuse it<span class="wt-loc">physics.js · lines 790–798</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function ensurePhysicsSession() {
+  if (P_SESSION) return P_SESSION;
+  await loadOrtScript();
+  const buf = await fetchModelBytes();
+  P_SESSION = await window.ort.InferenceSession.create(buf, {
+    executionProviders: [&#x27;wasm&#x27;]
+  });
+  return P_SESSION;
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Build the loaded model once, reuse it for every question. The session is the expensive part.</p>
+<p><b>Walk through it.</b> If P_SESSION already exists, return it — the whole function is one guard plus the build. Otherwise it awaits the engine (loadOrtScript), awaits the model bytes (fetchModelBytes), and creates the session: window.ort.InferenceSession.create with the bytes and executionProviders ['wasm'] — the WASM backend, never WebGPU. The session is stored in P_SESSION and returned.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why cache the session instead of creating one per question? Because creating a session parses 63.6 MB of weights — doing it per question would make every question as slow as the first. The guard is the whole caching strategy: one session for the tab's lifetime. And why WASM? Because Joseph's phone has no WebGPU — the page must work everywhere, and WASM runs on any modern browser, just slower than a GPU would.</p>
+<p><b>Try it yourself.</b> Ask twice: the second answer starts at once, because the session was already built. The first question pays for the engine, the download, and the session build; every question after it pays only for the generation.</p>
+<p class="wt-note">See it: the ask box, second question onwards.</p></div></div></details>
+<details class="wt-details" data-file="physics.js" data-start="808"><summary class="wt-sum">generatePhysics(prompt, maxTokens) — the model continues your words<span class="wt-loc">physics.js · lines 808–868</span></summary><div class="wt-grid"><pre class="wt-code"><code>async function generatePhysics(prompt, maxTokens) {
+  const session = await ensurePhysicsSession();
+  const ort = window.ort;
+  const ids = tokenizePhysics(prompt).map((t) =&gt; t.id);
+  if (!ids.length)
+    throw new Error(&#x27;The prompt split into no pieces.&#x27;);
+  let past = {};
+  for (let i = 0; i &lt; 12; i++) {
+    past[&#x27;past_key_values.&#x27; + i + &#x27;.key&#x27;] = new ort.Tensor(
+      &#x27;float32&#x27;,
+      new Float32Array(0),
+      [1, 8, 0, 64]
+    );
+    past[&#x27;past_key_values.&#x27; + i + &#x27;.value&#x27;] = new ort.Tensor(
+      &#x27;float32&#x27;,
+      new Float32Array(0),
+      [1, 8, 0, 64]
+    );
+  }
+  const outIds = ids.slice();
+  const VOCAB = 24576;
+  for (let step = 0; step &lt; maxTokens; step++) {
+    const cur = step === 0 ? ids : [outIds[outIds.length - 1]];
+    const feed = {
+      input_ids: new ort.Tensor(
+        &#x27;int64&#x27;,
+        BigInt64Array.from(cur.map((v) =&gt; BigInt(v))),
+        [1, cur.length]
+      ),
+      attention_mask: new ort.Tensor(
+        &#x27;int64&#x27;,
+        BigInt64Array.from(cur.map(() =&gt; 1n)),
+        [1, cur.length]
+      ),
+      ...past
+    };
+    const out = await session.run(feed);
+    const logits = out.logits.data;
+    const last = logits.slice(
+      (cur.length - 1) * VOCAB
+    );
+    let best = 0;
+    let bestV = -Infinity;
+    for (let v = 0; v &lt; VOCAB; v++) {
+      if (last[v] &gt; bestV) {
+        bestV = last[v];
+        best = v;
+      }
+    }
+    outIds.push(best);
+    if (best === 0) break;
+    past = {};
+    for (let i = 0; i &lt; 12; i++) {
+      past[&#x27;past_key_values.&#x27; + i + &#x27;.key&#x27;] =
+        out[&#x27;present.&#x27; + i + &#x27;.key&#x27;];
+      past[&#x27;past_key_values.&#x27; + i + &#x27;.value&#x27;] =
+        out[&#x27;present.&#x27; + i + &#x27;.value&#x27;];
+    }
+  }
+  return decodePhysicsIds(outIds);
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> The model continues your words, one piece at a time, always picking the most likely next piece. Exactly the feed pattern the Python verifier proved.</p>
+<p><b>Walk through it.</b> First it ensures the session, then it tokenizes the prompt with the real BPE tokenizer (tokenizePhysics) — a prompt that splits into no pieces is an error. Then it builds <i>past</i>: the key/value cache, empty for now — twelve layers, a key tensor and a value tensor each, shaped [1, 8, 0, 64]: one sequence, eight heads, zero tokens of history yet, 64 numbers per head. The output list starts as a copy of the prompt ids. Then the loop, up to maxTokens steps: on step 0 it feeds the whole prompt; on later steps it feeds only the newest generated id. The feed is the input ids (int64 — so BigInt64Array, because ONNX int64 tensors need BigInt values), an attention mask of all ones, and the past cache. It runs the session, takes the logits for the last position — the slice starting at (cur.length − 1) × 24,576 — and picks the best piece by scanning all 24,576 vocabulary scores and keeping the highest: greedy decoding, always the most likely next piece. It pushes the winner onto the output; if the winner is id 0, &lt;|endoftext|&gt;, it stops. Then it rebuilds past from the outputs' present.* tensors — the cache this step produced becomes next step's past. When the loop ends it decodes the whole output list (prompt plus continuation) back to text with decodePhysicsIds and returns it.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Why the cache at all? Without it, every step would re-feed the entire prompt and the answer would slow down quadratically — step 40 would cost forty times step 1. With it, each step costs one token, because the model remembers what it already computed. Why feed the whole prompt on step 0 and one token after? Because the cache is empty at the start: there is nothing to remember yet, so the model must read the prompt once, in full. Why greedy instead of sampling? Because it is deterministic: the same prompt always gives the same continuation, so the page's answers are reproducible — and the gravity loop the log shows at step 631 is what greedy decoding does to a model that has learned one pattern too well. And why stop on id 0? Because &lt;|endoftext|&gt; is the piece the training text used to mark the end of an article — when the model writes it, it is saying “I am done”.</p>
+<p><b>Try it yourself.</b> Type “The force of gravity is” and press Ask: the model continues it, and the continuation is the gravity loop — the same words the training log shows at step 631. Ask “What is entropy?” and watch it continue the question instead of answering it: the model was trained to guess the next piece, not to answer questions.</p>
+<p class="wt-note">See it: the ask box answer, at the bottom of the Physics tab.</p></div></div></details>
+</section>
+
 </section>
 <section class="step wt-section" id="wt-phys-trainpy">
 <h2>train.py — the Kaggle trainer</h2>

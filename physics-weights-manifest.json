@@ -1,0 +1,15 @@
+{
+  "status": "ready",
+  "files": "model_quantized.onnx (63,604,985 bytes)",
+  "model_url": "https://github.com/josephvand-del/ai-brain-test/releases/download/v4.9-model/model_quantized.onnx",
+  "model_file": "model_quantized.onnx",
+  "model_bytes": 63604985,
+  "model_sha256": "336b093043538477ada8733d897ed4143c0591fb67288bccb953848c73c179bd",
+  "host": "GitHub Release (v4.9-model)",
+  "val_loss": 3.917,
+  "perplexity": 50.2,
+  "steps": 631,
+  "epochs": 4,
+  "tokens_seen": 330825728,
+  "minutes": 195.0
+}

@@ -1,0 +1,154 @@
+{
+  "source": "training_log.jsonl from Joseph's Kaggle run (notebookb0056cf139), received Dec 3 2026 ~19:00 MST. Every number below is verbatim from that file.",
+  "correction": "FOUR epochs, not three. The physics run was 631 steps / 4 epochs. The small v4.8 transformer has 3 epochs; the physics model has 4.",
+  "run": {
+    "elapsed_min": 195.0,
+    "epochs": 4,
+    "grad_accum_steps": 64,
+    "micro_batch_size": 8,
+    "recipe_note": "micro-batch 8 / accum 64 (the OOM fix). Same 524,288 tokens/step and 631 steps as the original recipe.",
+    "steps_per_epoch": 157.75,
+    "tokens_per_step": 524288,
+    "total_steps": 631,
+    "total_tokens_seen": 330825728
+  },
+  "epoch_boundaries": {
+    "epoch_1": "steps 1-158",
+    "epoch_2": "steps 159-315",
+    "epoch_3": "steps 316-473",
+    "epoch_4": "steps 474-631"
+  },
+  "logged_points": [
+    {
+      "elapsed_min": 30.6,
+      "epoch": 1,
+      "lr": 0.000978,
+      "step": 100,
+      "tokens_seen_m": 52.4,
+      "train_loss": 4.3765,
+      "val_loss": 5.9693
+    },
+    {
+      "elapsed_min": 61.5,
+      "epoch": 2,
+      "lr": 0.000849,
+      "step": 200,
+      "tokens_seen_m": 104.9,
+      "train_loss": 3.7929,
+      "val_loss": 5.1015
+    },
+    {
+      "elapsed_min": 92.4,
+      "epoch": 2,
+      "lr": 0.000637,
+      "step": 300,
+      "tokens_seen_m": 157.3,
+      "train_loss": 3.4266,
+      "val_loss": 4.614
+    },
+    {
+      "elapsed_min": 123.3,
+      "epoch": 3,
+      "lr": 0.000401,
+      "step": 400,
+      "tokens_seen_m": 209.7,
+      "train_loss": 3.2484,
+      "val_loss": 4.2607
+    },
+    {
+      "elapsed_min": 154.3,
+      "epoch": 4,
+      "lr": 0.000206,
+      "step": 500,
+      "tokens_seen_m": 262.1,
+      "train_loss": 2.8655,
+      "val_loss": 4.0442
+    },
+    {
+      "elapsed_min": 185.3,
+      "epoch": 4,
+      "lr": 0.000106,
+      "step": 600,
+      "tokens_seen_m": 314.6,
+      "train_loss": 2.8061,
+      "val_loss": 3.9377
+    },
+    {
+      "elapsed_min": 195.0,
+      "epoch": 4,
+      "lr": 0.0001,
+      "step": 631,
+      "tokens_seen_m": 330.8,
+      "train_loss": 2.8939,
+      "val_loss": 3.917
+    }
+  ],
+  "samples_verbatim": [
+    {
+      "epoch": 1,
+      "sample": "The force of gravity to the the the light and the the the the the-D-D-0-1-1-1-1-1-1-1-1-1-2\u00a02.2.2.2.2.2.2.2.2.",
+      "step": 100
+    },
+    {
+      "epoch": 2,
+      "sample": "The force of gravity.\n\nThe magnetic field of magnetic field is the magnetic field of magnetic field.\n\nThe magn",
+      "step": 200
+    },
+    {
+      "epoch": 2,
+      "sample": "The force of gravity is the force of the force.\n\nThe force of the force is the force of the force.\n\nThe force ",
+      "step": 300
+    },
+    {
+      "epoch": 3,
+      "sample": "The force of gravity is the force of gravity, and the force of gravity is the force of gravity.\n\nThe force of ",
+      "step": 400
+    },
+    {
+      "epoch": 4,
+      "sample": "The force of gravity is the force of gravity, and the force of gravity is the force of gravity.\n\nThe force of gravity is the force of gravity, and the force of gravity is the force of gravity.",
+      "step": 500
+    },
+    {
+      "epoch": 4,
+      "sample": "The force of gravity is the force of gravity, and the force of gravity is the force of gravity.\n\nThe force of gravity is the force of gravity, and the force of gravity is the force of gravity.",
+      "step": 600
+    },
+    {
+      "epoch": 4,
+      "sample": "The force of gravity is the force of gravity, and the force of gravity is the force of gravity.\n\nThe force of gravity is the force of gravity, and the force of gravity is the force of gravity.",
+      "step": 631
+    }
+  ],
+  "story_per_epoch": {
+    "epoch_1": "Word salad with physics words in it. The model has learned which words exist and that physics words go together, but not grammar. Val loss 5.97 at step 100.",
+    "epoch_2": "Real phrases appear but the grammar is broken ('the magnetic field of magnetic field'). It is learning sentence shapes. Val loss 5.10 -> 4.61.",
+    "epoch_3": "Grammar clicks into place, but it finds one sentence it likes and repeats it. Val loss 4.26.",
+    "epoch_4": "The loop locks in: grammatical, on-topic, stuck. Val loss 3.94 -> 3.92, still improving at the end but the text does not get more varied. This is what a 50M model on 330M tokens does: it learns the pattern, not the knowledge."
+  },
+  "architecture": {
+    "context": 1024,
+    "corpus": "82,608,861 effective tokens (physics 27.1M / astronomy 27.0M / math 26.5M / OpenStax 2.1M), 4 epochs = 330.8M tokens seen",
+    "d_model": 512,
+    "head_dim": 64,
+    "heads": 8,
+    "layers": 12,
+    "mlp_hidden": 2048,
+    "params_embedding": 12582912,
+    "params_final_ln": 1024,
+    "params_layers_total": 37828608,
+    "params_per_layer": 3152384,
+    "params_total": 50412544,
+    "quantized_file": "model_quantized.onnx, 63,604,985 bytes, sha256 336b093043538477ada8733d897ed4143c0591fb67288bccb953848c73c179bd",
+    "quantized_file_location": "~/workspace/physics-corpus/model_quantized.onnx",
+    "vocab_bpe": 24576
+  },
+  "final": {
+    "val_loss": 3.917,
+    "perplexity": 50.2,
+    "steps": 631,
+    "epochs": 4,
+    "tokens_seen": 330825728,
+    "minutes": 195.0
+  }
+}

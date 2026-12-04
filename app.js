@@ -71,7 +71,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.8';
+const APP_VERSION = 'v4.9';
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -3455,6 +3455,11 @@ const TRANSFORMER_SHIPPED_TOKENS = 2049748;
 // Shipped tokens of the RNN / ternary models (train-loss.json
 // corpusTokens, verified): the same Simple Wikipedia text.
 const RNN_SHIPPED_TOKENS = 2049748;
+// Shipped tokens of the physics model: the real Kaggle run
+// (physics-training-log.json, verified) — 330,825,728 tokens
+// seen over 4 epochs. No live learner runs on this tab, so the
+// physics counter is this fixed total, never a climbing one.
+const PHYSICS_SHIPPED_TOKENS = 330825728;
 // Learning rate for the transformer live learner, per training
 // window (trainStep does one Adam step per window, 16 windows per
 // demo step). Measured in Node (v4.8 probe, 30 steps each):
@@ -4086,8 +4091,9 @@ function xfSendChat() {
 //     the same learner, so its counter is the same number).
 //   transformer: TRANSFORMER_SHIPPED_TOKENS + XDEMO.steps × 16 ×
 //     SEQ_LEN (wordsPerStep, read off the learner when it builds).
-//   physics: no trained weights — its bar reads "not trained yet"
-//     and is never written by this function.
+//   physics: PHYSICS_SHIPPED_TOKENS, the fixed total from the
+//     real Kaggle run — no live learner on this tab, so its bar
+//     never climbs; it reads the shipped total.
 // The totals are computed from the learners' step counts, so a
 // counter climbs only while its learner is training and stands
 // still when paused or not started — switching tabs cannot move
@@ -4126,6 +4132,10 @@ function updateWordCounters() {
     'Transformer — <b>' +
     xfTotal.toLocaleString() +
     '</b> words trained';
+  const physText =
+    'Physics — <b>' +
+    PHYSICS_SHIPPED_TOKENS.toLocaleString() +
+    '</b> words trained';
   const set = (id, html) => {
     const el = $(id);
     if (el) el.innerHTML = html;
@@ -4138,6 +4148,7 @@ function updateWordCounters() {
   set('bbCountXfChat', xfText);
   set('bbCountOptRnn', rnnText);
   set('bbCountOptXf', xfText);
+  set('bbCountPhysics', physText);
 }
 
 // ---------- v4.8 wiring (runs once, at module load) ----------

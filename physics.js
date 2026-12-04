@@ -9,22 +9,39 @@
 //     byteEncoder }. Powers the live "try the tokenizer" demo.
 //     Built from tokenizer.json; BPE_PATTERN splits text first,
 //     then bpeEncodeWord merges pairs by rank, lowest first.
-//   P_WEIGHTS_READY — true only if a manifest ever reports
-//     trained weights. Today it never does: the ~50M model is not
-//     trained yet, so the tab shows the empty loss chart and says
-//     so, instead of faking a trained model.
+//   P_TRAIN_LOG — the real training record, fetched from
+//     physics-training-log.json: the 7 logged loss points, the
+//     verbatim sample at each one, and the story of each epoch.
+//     Feeds the loss curve and the timeline. If it fails to
+//     load, the curve and the timeline say so.
+//   P_MANIFEST — the weights manifest, fetched from
+//     physics-weights-manifest.json: where the trained model
+//     file lives (in the v4.9-model release on GitHub) and its final numbers.
+//   P_WEIGHTS_READY — true once a manifest reports the trained
+//     weights are ready. The ~50M model IS trained now (Kaggle,
+//     Dec 3, 2026): 631 steps, 4 epochs, final val loss 3.917.
+//   P_SESSION — the loaded onnxruntime-web session, once the
+//     model file has downloaded. Null until the first question.
+//   P_ORT — true once the onnxruntime-web library has loaded
+//     from its CDN. The library is the engine that runs the
+//     model in the browser; it is fetched lazily, on the first
+//     question, so the page itself stays light.
+//   P_ASK_BUSY — true while the model is answering, so a second
+//     click cannot start a second generation on top of the first.
+//   P_EPOCH — which epoch the timeline detail panel shows: 1-4.
 //   BPE_PATTERN — the regex that chops text into pre-tokens
 //     before merging. Change it and the tokenizer splits words
 //     differently, so the demo's pieces stop matching tokenizer.json.
 
-// AI Brain Tests v4.6 — "Physics Condensed". A new, bigger model in
-// the making: a ~50M-weight transformer trained from scratch on
-// physics text only. The model does NOT exist yet — nothing here is
-// trained, and nothing on this tab fakes a trained model. What is
-// real: the measured corpus (corpus-stats.json), the real BPE
-// tokenizer trained on that corpus (tokenizer.json — the live demo
-// below really tokenizes), and the exact parameter arithmetic from
-// the design spec.
+// AI Brain Tests v4.9 — "Physics Condensed". The ~50M-weight
+// transformer, trained from scratch on physics text only, on a
+// free Kaggle GPU (Dec 3, 2026): 631 steps, 4 epochs, 330.8
+// million tokens seen, final validation loss 3.917. The trained
+// weights live in the v4.9-model GitHub release as one file (model_quantized.onnx,
+// 63,604,985 bytes); the ask box below loads that file into the
+// browser and really generates from it. Nothing here is faked:
+// the loss curve, the timeline samples, and the answers all come
+// from the real run and the real weights.
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => Number(n).toFixed(d);
 function esc(s) {
@@ -53,8 +70,14 @@ function setBadge(id, text) {
 let P_READY = false;
 let P_STATS = null;
 let P_TOK = null; // { vocab, merges, byteEncoder }
-// set only if a manifest ever reports ready
+// set once the manifest reports the trained weights are ready
 let P_WEIGHTS_READY = false;
+let P_TRAIN_LOG = null; // the real training record (see above)
+let P_MANIFEST = null; // the weights manifest (see above)
+let P_SESSION = null; // the loaded onnxruntime-web session
+let P_ORT = false; // true once the onnxruntime-web library loads
+let P_ASK_BUSY = false; // true while the model is answering
+let P_EPOCH = 1; // which epoch the timeline detail panel shows
 
 // ---------- the measured corpus ----------
 async function loadCorpusStats() {
@@ -145,24 +168,25 @@ function renderCorpusStats() {
     'so the test measures new articles, not memorised ones).</div>';
 }
 
-// ---------- the trained-weights loader (weights do not exist yet)
-// ----------
+// ---------- the trained-weights loader ----------
+// The manifest says where the trained model file lives and what
+// the run measured. A 404 here means the manifest is missing —
+// an error state now, not a normal one: the model is trained and
+// its manifest ships with the page.
 async function loadWeightsManifest() {
-  // There is no trained model yet. This fetch is expected to 404
-  // until the weights are uploaded; a 404 is a normal state here, not
-  // an error, and it must not spam the console.
   try {
     const res = await fetch('physics-weights-manifest.json');
     if (!res.ok) {
       setWeightsNotReady(
         'No manifest found (HTTP ' +
           res.status +
-          ') — the trained weights have not been uploaded yet.'
+          ') — the page cannot find where the trained weights live.'
       );
       return;
     }
     const m = await res.json();
-    if (m && m.status === 'ready' && m.files) {
+    if (m && m.status === 'ready' && m.files && m.model_url) {
+      P_MANIFEST = m;
       P_WEIGHTS_READY = true;
       setDot('pWeightsDot', 'ready');
       setBadge(
@@ -170,19 +194,35 @@ async function loadWeightsManifest() {
         'Trained weights — ready (' + esc(String(m.files)) + ')'
       );
       $('pLoadDetail').textContent =
-        'The trained physics model is uploaded. In-browser answering is not built yet, so the ask box below still cannot answer.';
+        'Trained on Kaggle, Dec 3, 2026: ' +
+        m.steps +
+        ' steps, ' +
+        m.epochs +
+        ' epochs, ' +
+        Number(m.tokens_seen).toLocaleString() +
+        ' tokens seen in ' +
+        m.minutes +
+        ' minutes. Final validation loss ' +
+        m.val_loss +
+        ' (perplexity about ' +
+        m.perplexity +
+        '). The model file is ' +
+        (m.model_bytes / 1048576).toFixed(1) +
+        ' MB on ' +
+        m.host +
+        ' — it downloads on your first question, then stays cached in this browser.';
       $('pAskStatus').textContent =
-        'Trained weights found — but the in-browser answering is not built yet, so this box cannot answer.';
+        'Trained weights ready — ask below. Your first question downloads the 63.6 MB model file (once), then the model answers from its own weights, in your browser.';
     } else {
       setWeightsNotReady(
-        'Manifest found but no trained weights listed — not uploaded yet.'
+        'Manifest found but it does not point at a model file.'
       );
     }
   } catch (e) {
     // Network failure (offline, etc.) — same honest state, no console
     // noise.
     setWeightsNotReady(
-      'Could not reach the weights manifest — the trained weights have not been uploaded yet.'
+      'Could not reach the weights manifest — the trained weights cannot be found right now.'
     );
   }
 }
@@ -193,7 +233,7 @@ function setWeightsNotReady(detail) {
   if (el)
     el.textContent =
       detail +
-      ' The model has not been trained yet, so there is nothing to load.';
+      ' The model itself is trained — this is a loading problem, not a missing model.';
 }
 
 // ---------- the BPE tokenizer (real — the same tokenizer.json the
@@ -364,72 +404,156 @@ function buildTokExamples() {
   });
 }
 
-// ---------- the ask box (no trained weights yet — it says so
-// plainly) ----------
+// ---------- the ask box (answers from the real model) ----------
+// One question = one continuation: the model was trained to
+// guess the next piece, not to answer questions, so it continues
+// your words the way it continued its training text. It will
+// sound like physics and it will sometimes be wrong — a 50M
+// model on 330M tokens learned the pattern, not the knowledge.
+// Your question is never sent anywhere: the model runs in this
+// browser, on your device.
 function wireAskBox() {
   const btn = $('pAskBtn'),
     input = $('pAskInput'),
     out = $('pAskOut');
   if (!btn || !input || !out) return;
-  const notReady = () => {
-    if (P_WEIGHTS_READY) {
+  const ask = async () => {
+    const q = input.value.trim();
+    if (!q) {
       out.innerHTML =
-        '<b>Weights uploaded, answering not built yet.</b> The trained model files exist, but the ' +
-        'in-browser answering (transformers.js + ONNX) is a separate job that has not been built — so this box ' +
-        'still cannot answer. Your question was not sent anywhere.';
+        '<b>Type a question first.</b> Try “The force of gravity is” — a physics sentence the model has seen a thousand variations of.';
       return;
     }
+    if (!P_WEIGHTS_READY || !P_MANIFEST) {
+      out.innerHTML =
+        '<b>No trained weights to answer with.</b> The model file could not be found — the page cannot reach its manifest. Your question was not sent anywhere.';
+      return;
+    }
+    if (P_ASK_BUSY) return;
+    P_ASK_BUSY = true;
+    btn.disabled = true;
     out.innerHTML =
-      '<b>No trained weights yet.</b> This box will answer from the physics model once it is trained ' +
-      'and uploaded — right now there is no model here to answer you. The training run has not started yet ' +
-      '(Kaggle, free, about 3.5 hours once it runs). Your question was not sent anywhere.';
+      '<b>Thinking…</b> ' +
+      (P_SESSION
+        ? 'The model is already loaded — generating now.'
+        : 'First question: downloading the 63.6 MB model file and loading it into this browser. This happens once; later questions reuse it.');
+    try {
+      const text = await generatePhysics(q, 40);
+      out.innerHTML =
+        '<b>Model:</b> ' +
+        esc(text) +
+        '<div class="math-note" style="margin-top:8px">Generated live from the trained weights, in your browser — nothing was sent anywhere. The model continues text; it does not know facts. Check anything it says.</div>';
+    } catch (e) {
+      out.innerHTML =
+        '<b>Could not answer.</b> ' +
+        esc(e.message) +
+        ' Your question was not sent anywhere.';
+    }
+    P_ASK_BUSY = false;
+    btn.disabled = false;
   };
-  btn.addEventListener('click', notReady);
+  btn.addEventListener('click', ask);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') notReady();
+    if (e.key === 'Enter') ask();
   });
 }
 
-// ---------- the loss-curve area: an honest empty state ----------
-function drawEmptyLoss() {
+// ---------- the loss curve: the real run, drawn from its log ----------
+// Two lines from physics-training-log.json (7 logged points):
+// validation loss (blue) is the honest score — measured on 63
+// held-out physics articles the model never trained on — and
+// training loss (orange) is the training signal. Both fell the
+// whole run: validation 5.97 down to 3.92, training 4.38 down to
+// 2.89. If the log file has not loaded, the chart says so
+// instead of drawing a made-up curve.
+function drawLossCurve() {
   const cv = $('pLossCanvas');
   if (!cv) return;
   const ctx = cv.getContext('2d');
   const W = cv.width,
     H = cv.height;
   ctx.clearRect(0, 0, W, H);
+  const pts =
+    (P_TRAIN_LOG && P_TRAIN_LOG.logged_points) || [];
+  if (!pts.length) {
+    ctx.strokeStyle = '#262b36';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(8.5, 8.5, W - 17, H - 17);
+    ctx.fillStyle = '#9aa0b0';
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      'The training log has not loaded — no curve to draw yet.',
+      W / 2,
+      H / 2 - 6
+    );
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText(
+      'Validation loss on the 63 held-out physics articles, once per 100 steps.',
+      W / 2,
+      H / 2 + 16
+    );
+    ctx.textAlign = 'left';
+    return;
+  }
+  const lo =
+    Math.min(...pts.map((p) => p.val_loss)) - 0.3;
+  const hi =
+    Math.max(...pts.map((p) => p.val_loss)) + 0.3;
+  const maxStep = pts[pts.length - 1].step;
+  const X = (s) => 44 + (s / maxStep) * (W - 54);
+  const Y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 36);
   ctx.strokeStyle = '#262b36';
   ctx.lineWidth = 1;
-  ctx.strokeRect(8.5, 8.5, W - 17, H - 17);
-  ctx.strokeStyle = '#232833';
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(8, 8 + ((H - 16) * i) / 4);
-    ctx.lineTo(W - 8, 8 + ((H - 16) * i) / 4);
-    ctx.stroke();
-  }
+  ctx.strokeRect(44.5, 11.5, W - 54, H - 34);
   ctx.fillStyle = '#9aa0b0';
-  ctx.font = '14px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(
-    'No training yet — this chart fills with the real loss curve after the run.',
-    W / 2,
-    H / 2 - 6
-  );
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4;
+    ctx.fillText(fmt(v, 1), 40, Y(v) + 4);
+  }
+  ctx.textAlign = 'left';
+  const line = (key, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(X(p.step), Y(p[key]));
+      else ctx.lineTo(X(p.step), Y(p[key]));
+    });
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = color;
+    pts.forEach((p) => {
+      ctx.beginPath();
+      ctx.arc(X(p.step), Y(p[key]), 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  };
+  line('val_loss', '#5b8def');
+  line('train_loss', '#e07a5f');
+  ctx.fillStyle = '#5b8def';
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.fillText('— Validation loss (held-out articles)', 52, H - 6);
+  ctx.fillStyle = '#e07a5f';
+  ctx.fillText('— Training loss', 280, H - 6);
+  const last = pts[pts.length - 1];
+  ctx.fillStyle = '#e8eaf0';
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillText(
-    'Validation loss on the 63 held-out physics articles, once per 100 steps.',
-    W / 2,
-    H / 2 + 16
+    'Final: val ' + fmt(last.val_loss, 3) + ' at step ' + last.step,
+    X(last.step) - 120,
+    Y(last.val_loss) - 10
   );
-  ctx.textAlign = 'left';
 }
 
 export async function initPhysics() {
   if (P_READY) return;
   P_READY = true;
-  drawEmptyLoss();
+  drawLossCurve();
   wireAskBox();
+  loadTrainingLog();
   $('pTokInput').addEventListener('input', () => {
     if (P_TOK) runPhysicsTokenizer();
   });
@@ -437,4 +561,308 @@ export async function initPhysics() {
   loadCorpusStats();
   loadTokenizer();
   loadWeightsManifest();
+}
+
+// ---------- the training log: the real run, point by point ----------
+// Fetches physics-training-log.json (verbatim from the Kaggle
+// training_log.jsonl) and hands it to the loss curve and the
+// timeline. The file is small — 7 logged points — so the whole
+// run's numbers arrive in one fetch.
+async function loadTrainingLog() {
+  try {
+    const res = await fetch('physics-training-log.json');
+    if (!res.ok)
+      throw new Error(
+        'physics-training-log.json: HTTP ' + res.status
+      );
+    P_TRAIN_LOG = await res.json();
+    drawLossCurve();
+    renderTimeline();
+  } catch (e) {
+    const el = $('pTimelineDetail');
+    if (el)
+      el.innerHTML =
+        '<p class="math-note">The training log could not load: ' +
+        esc(e.message) +
+        ' — the timeline and the loss curve cannot draw without it.</p>';
+    drawLossCurve();
+  }
+}
+
+// ---------- the timeline: four epoch cards + one detail panel ----------
+// One card per epoch. Each card shows the step range and the
+// validation-loss range inside that epoch, computed from the
+// logged points — never typed in by hand. Clicking a card fills
+// the detail panel below it: the story of that epoch, the logged
+// points inside it, and the exact words the model wrote then.
+function renderTimeline() {
+  const cards = $('pTimelineCards');
+  const detail = $('pTimelineDetail');
+  if (!cards || !detail || !P_TRAIN_LOG) return;
+  const log = P_TRAIN_LOG;
+  cards.innerHTML = '';
+  for (let e = 1; e <= 4; e++) {
+    const pts = log.logged_points.filter(
+      (p) => p.epoch === e
+    );
+    const vals = pts.map((p) => p.val_loss);
+    const range =
+      vals.length > 1
+        ? fmt(Math.max(...vals), 2) +
+          ' → ' +
+          fmt(Math.min(...vals), 2)
+        : fmt(vals[0], 2);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className =
+      'p-epoch-card' + (e === P_EPOCH ? ' primary' : '');
+    b.innerHTML =
+      '<b>Epoch ' + e + '</b><span>' +
+      esc(log.epoch_boundaries['epoch_' + e]) +
+      '</span><span>Val loss ' + range + '</span>';
+    b.addEventListener('click', () => selectEpoch(e));
+    cards.appendChild(b);
+  }
+  selectEpoch(P_EPOCH);
+}
+
+function selectEpoch(e) {
+  P_EPOCH = e;
+  const log = P_TRAIN_LOG;
+  const detail = $('pTimelineDetail');
+  const cards = $('pTimelineCards');
+  if (!log || !detail) return;
+  if (cards) {
+    cards.querySelectorAll('button').forEach((b, i) => {
+      b.classList.toggle('primary', i + 1 === e);
+    });
+  }
+  const pts = log.logged_points.filter((p) => p.epoch === e);
+  const samples = log.samples_verbatim.filter(
+    (s) => s.epoch === e
+  );
+  const story = log.story_per_epoch['epoch_' + e];
+  let html =
+    '<h4>Epoch ' +
+    e +
+    ' — ' +
+    esc(log.epoch_boundaries['epoch_' + e]) +
+    '</h4>' +
+    '<p>' +
+    esc(story) +
+    '</p>' +
+    '<table class="sim-table"><tr><th>Step</th><th>Minutes</th>' +
+    '<th>Tokens seen</th><th>Learning rate</th>' +
+    '<th>Train loss</th><th>Val loss</th></tr>';
+  pts.forEach((p) => {
+    html +=
+      '<tr><th>' +
+      p.step +
+      '</th><td>' +
+      p.elapsed_min +
+      '</td><td>' +
+      (p.tokens_seen_m * 1000000).toLocaleString() +
+      '</td><td>' +
+      p.lr +
+      '</td><td>' +
+      fmt(p.train_loss, 4) +
+      '</td><td><b>' +
+      fmt(p.val_loss, 4) +
+      '</b></td></tr>';
+  });
+  html += '</table><h4>What it actually wrote</h4>';
+  samples.forEach((s) => {
+    html +=
+      '<p class="p-sample">Step ' +
+      s.step +
+      ': “' +
+      esc(s.sample) +
+      '”</p>';
+  });
+  html +=
+    '<p class="math-note">Verbatim from the training log — ' +
+    'including the broken bits. Nothing here is cleaned up ' +
+    'or reworded.</p>';
+  detail.innerHTML = html;
+}
+
+// ---------- decode a list of piece ids back to text ----------
+// The reverse of tokenizePhysics: look each id up in the
+// vocabulary, join the pieces, then run the same byte-decode
+// as decodePiece so 'Ġ' becomes a space and maths symbols come
+// back whole.
+function decodePhysicsIds(ids) {
+  if (!P_TOK) return '';
+  if (!P_TOK.idToPiece) {
+    P_TOK.idToPiece = {};
+    for (const [piece, id] of Object.entries(P_TOK.vocab))
+      P_TOK.idToPiece[id] = piece;
+  }
+  const joined = ids
+    .map((id) => P_TOK.idToPiece[id] || '')
+    .join('');
+  return decodePiece(joined);
+}
+
+// ---------- load onnxruntime-web, lazily, from its CDN ----------
+// Why not transformers.js: that library loads a model from a
+// Hugging Face-style folder (config.json, tokenizer.json, and
+// an onnx/ subfolder all at one address). Our model is one file
+// in a GitHub release, not a folder — so we call the engine underneath
+// transformers.js directly. onnxruntime-web is that engine: the
+// same library, without the folder assumption.
+// One thread on purpose: the threaded build needs special
+// headers (COOP/COEP) that GitHub Pages does not send, so it
+// cannot run here. One thread with SIMD (single-instruction,
+// multiple-data — one CPU step doing several numbers at once)
+// works everywhere, just slower.
+const ORT_URL =
+  'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js';
+const ORT_WASM_PATH =
+  'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/';
+function loadOrtScript() {
+  if (P_ORT) return Promise.resolve();
+  if (window.ort) {
+    P_ORT = true;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = ORT_URL;
+    s.onload = () => {
+      const ort = window.ort;
+      ort.env.wasm.wasmPaths = ORT_WASM_PATH;
+      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.simd = true;
+      P_ORT = true;
+      resolve();
+    };
+    s.onerror = () =>
+      reject(
+        new Error(
+          'The onnxruntime-web library could not be loaded ' +
+            'from its CDN — check the connection and try again.'
+        )
+      );
+    document.head.appendChild(s);
+  });
+}
+
+// ---------- fetch the model file, caching it in the browser ----------
+// The file is 63.6 MB — too big to re-download on every visit.
+// The first fetch stores a copy in the browser's own cache
+// (ai-brain-physics-model), so later questions reuse it. If the
+// cache is unavailable (private mode, storage full), the plain
+// fetch still works — it just downloads again next time.
+async function fetchModelBytes() {
+  const url = P_MANIFEST.model_url;
+  try {
+    const cache = await caches.open(
+      'ai-brain-physics-model'
+    );
+    const hit = await cache.match(url);
+    if (hit) return await hit.arrayBuffer();
+    const res = await fetch(url);
+    if (!res.ok)
+      throw new Error(
+        'The model file could not be downloaded (HTTP ' +
+          res.status +
+          '). The model file may not be in the release yet.'
+      );
+    cache.put(url, res.clone()).catch(() => {});
+    return await res.arrayBuffer();
+  } catch (e) {
+    if (String(e.message).indexOf('could not be downloaded') !== -1)
+      throw e;
+    const res = await fetch(url);
+    if (!res.ok)
+      throw new Error(
+        'The model file could not be downloaded (HTTP ' +
+          res.status +
+          '). The model file may not be in the release yet — ' +
+          'add model_quantized.onnx to the v4.9-model release and reload.'
+      );
+    return await res.arrayBuffer();
+  }
+}
+
+// ---------- the loaded model session (built once, reused) ----------
+async function ensurePhysicsSession() {
+  if (P_SESSION) return P_SESSION;
+  await loadOrtScript();
+  const buf = await fetchModelBytes();
+  P_SESSION = await window.ort.InferenceSession.create(buf, {
+    executionProviders: ['wasm']
+  });
+  return P_SESSION;
+}
+
+// ---------- generate: the model continues your words ----------
+// The same feed pattern the Python verifier proved
+// (verify-model.py): first step feeds the whole prompt with an
+// empty key/value cache; later steps feed only the newest token
+// and the cache from the step before. Greedy decoding — always
+// the most likely next piece — up to 40 new pieces, stopping
+// early on <|endoftext|> (id 0). int64 tensors need BigInt
+// values, hence BigInt64Array.
+async function generatePhysics(prompt, maxTokens) {
+  const session = await ensurePhysicsSession();
+  const ort = window.ort;
+  const ids = tokenizePhysics(prompt).map((t) => t.id);
+  if (!ids.length)
+    throw new Error('The prompt split into no pieces.');
+  let past = {};
+  for (let i = 0; i < 12; i++) {
+    past['past_key_values.' + i + '.key'] = new ort.Tensor(
+      'float32',
+      new Float32Array(0),
+      [1, 8, 0, 64]
+    );
+    past['past_key_values.' + i + '.value'] = new ort.Tensor(
+      'float32',
+      new Float32Array(0),
+      [1, 8, 0, 64]
+    );
+  }
+  const outIds = ids.slice();
+  const VOCAB = 24576;
+  for (let step = 0; step < maxTokens; step++) {
+    const cur = step === 0 ? ids : [outIds[outIds.length - 1]];
+    const feed = {
+      input_ids: new ort.Tensor(
+        'int64',
+        BigInt64Array.from(cur.map((v) => BigInt(v))),
+        [1, cur.length]
+      ),
+      attention_mask: new ort.Tensor(
+        'int64',
+        BigInt64Array.from(cur.map(() => 1n)),
+        [1, cur.length]
+      ),
+      ...past
+    };
+    const out = await session.run(feed);
+    const logits = out.logits.data;
+    const last = logits.slice(
+      (cur.length - 1) * VOCAB
+    );
+    let best = 0;
+    let bestV = -Infinity;
+    for (let v = 0; v < VOCAB; v++) {
+      if (last[v] > bestV) {
+        bestV = last[v];
+        best = v;
+      }
+    }
+    outIds.push(best);
+    if (best === 0) break;
+    past = {};
+    for (let i = 0; i < 12; i++) {
+      past['past_key_values.' + i + '.key'] =
+        out['present.' + i + '.key'];
+      past['past_key_values.' + i + '.value'] =
+        out['present.' + i + '.value'];
+    }
+  }
+  return decodePhysicsIds(outIds);
 }

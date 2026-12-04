@@ -374,3 +374,30 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 @media (max-width: 560px) {
   .bb-group { grid-template-columns: 1fr; }
 }
+
+/* v4.9 — physics timeline + layer visuals */
+.p-epoch-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.p-epoch-card { background: #10131a; border: 1px solid #262b36; border-radius: 10px; padding: 10px 8px; color: #e8eaf0; cursor: pointer; text-align: center; font-family: inherit; }
+.p-epoch-card b { display: block; font-size: 1rem; }
+.p-epoch-card span { display: block; font-size: 0.8rem; color: #9aa0b0; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.p-epoch-card:hover { border-color: #5b8def; }
+.p-epoch-card.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+.p-epoch-card.primary span { color: #dbe7ff; }
+#pTimelineDetail { margin-top: 4px; }
+#pTimelineDetail h4 { margin: 14px 0 4px; }
+.p-sample { background: #10131a; border: 1px solid #262b36; border-left: 3px solid #5b8def; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; white-space: pre-wrap; word-break: break-word; }
+.p-layer-stack { margin: 12px 0; border: 1px solid #262b36; border-radius: 10px; overflow: hidden; }
+.p-layer-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: #10131a; border-bottom: 1px solid #232833; font-variant-numeric: tabular-nums; }
+.p-layer-row:last-child { border-bottom: none; }
+.p-layer-row b { color: #e8eaf0; }
+.p-layer-top { background: #1d2b45; }
+.p-layer-emb { background: #1d2b1d; }
+.p-qkv-flow { margin: 12px 0; }
+.p-qkv-box { background: #10131a; border: 1px solid #262b36; border-radius: 10px; padding: 10px 12px; }
+.p-qkv-box span { display: block; font-size: 0.8rem; color: #7d8394; text-transform: uppercase; letter-spacing: 0.5px; }
+.p-qkv-box b { display: block; font-size: 1.1rem; margin: 3px 0 2px; }
+.p-qkv-box span:last-child { font-size: 0.85rem; color: #9aa0b0; text-transform: none; letter-spacing: 0; }
+.p-qkv-arrow { text-align: center; color: #5b8def; font-size: 1.1rem; line-height: 1.2; padding: 2px 0; }
+@media (max-width: 600px) {
+  .p-epoch-cards { grid-template-columns: repeat(2, 1fr); }
+}
