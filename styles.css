@@ -401,3 +401,16 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 @media (max-width: 600px) {
   .p-epoch-cards { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* --- v4.9.1: the site hero hides on the Physics tab --- */
+/* The "How a real AI is made" header belongs to the RNN tab; on
+   the Physics tab the ask box is the first thing, so the hero is
+   hidden while that tab is active (it stays on every other tab). */
+body:has(#physicsView:not([hidden])) #siteHero { display: none; }
+
+/* --- v4.9.1: exact attention weights printed on each layer box --- */
+/* The number table under each heatmap reuses .sim-table; this
+   keeps it compact — seven columns (six tokens plus the row
+   label) must fit a phone screen. */
+.t-attn-nums { font-size: 0.8rem; margin-top: 8px; }
+.t-attn-nums th, .t-attn-nums td { padding: 4px 3px; }

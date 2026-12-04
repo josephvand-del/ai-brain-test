@@ -33,15 +33,17 @@
 //     before merging. Change it and the tokenizer splits words
 //     differently, so the demo's pieces stop matching tokenizer.json.
 
-// AI Brain Tests v4.9 — "Physics Condensed". The ~50M-weight
+// AI Brain Tests v4.9.1 — "Physics Condensed". The ~50M-weight
 // transformer, trained from scratch on physics text only, on a
 // free Kaggle GPU (Dec 3, 2026): 631 steps, 4 epochs, 330.8
 // million tokens seen, final validation loss 3.917. The trained
-// weights live in the v4.9-model GitHub release as one file (model_quantized.onnx,
-// 63,604,985 bytes); the ask box below loads that file into the
-// browser and really generates from it. Nothing here is faked:
-// the loss curve, the timeline samples, and the answers all come
-// from the real run and the real weights.
+// weights live in one file (model_quantized.onnx, 63,604,869
+// bytes) shared from Dropbox — the GitHub release cannot serve
+// it to a browser (no CORS headers on the release host). The
+// ask box at the top of the tab loads that file into the browser
+// and really generates from it. Nothing here is faked: the loss
+// curve, the timeline samples, and the answers all come from
+// the real run and the real weights.
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => Number(n).toFixed(d);
 function esc(s) {
@@ -207,12 +209,12 @@ async function loadWeightsManifest() {
         ' (perplexity about ' +
         m.perplexity +
         '). The model file is ' +
-        (m.model_bytes / 1048576).toFixed(1) +
+        (m.model_bytes / 1000000).toFixed(1) +
         ' MB on ' +
         m.host +
         ' — it downloads on your first question, then stays cached in this browser.';
       $('pAskStatus').textContent =
-        'Trained weights ready — ask below. Your first question downloads the 63.6 MB model file (once), then the model answers from its own weights, in your browser.';
+        'Trained weights ready — type a question at the top of the tab. Your first question downloads the 63.6 MB model file (once), then the model answers from its own weights, in your browser.';
     } else {
       setWeightsNotReady(
         'Manifest found but it does not point at a model file.'
@@ -412,11 +414,70 @@ function buildTokExamples() {
 // model on 330M tokens learned the pattern, not the knowledge.
 // Your question is never sent anywhere: the model runs in this
 // browser, on your device.
+//
+// The download UI lives in the ask section (#pDlWrap): the
+// progress bar shows the real download while the first question
+// fetches the 63.6 MB file, and the spinner stays on while the
+// model loads. If the download or the model load fails, the
+// failure is written on the page — never silent.
 function wireAskBox() {
   const btn = $('pAskBtn'),
     input = $('pAskInput'),
     out = $('pAskOut');
   if (!btn || !input || !out) return;
+  // The download UI (progress bar + spinner) in the ask section.
+  // The bar fills from the streaming download; the spinner stays
+  // on while the model loads. Hidden again once the answer is in.
+  const wrap = $('pDlWrap'),
+    fill = $('pDlFill'),
+    dlText = $('pDlText'),
+    spinText = $('pDlSpinText');
+  const mb = (n) => (n / 1000000).toFixed(1) + ' MB';
+  const etaText = (s) => {
+    if (s === null || s === undefined) return '';
+    if (s >= 60) {
+      const m = Math.round(s / 60);
+      return ' — about ' + m + ' minute' + (m === 1 ? '' : 's') + ' left';
+    }
+    return ' — about ' + s + ' seconds left';
+  };
+  const onProgress = (p) => {
+    if (!wrap) return;
+    if (p.phase === 'cached') {
+      wrap.hidden = false;
+      if (fill) fill.style.width = '100%';
+      if (dlText)
+        dlText.textContent = 'Already downloaded — saved in this browser.';
+      if (spinText) spinText.textContent = 'Loading the model…';
+    } else if (p.phase === 'downloading') {
+      wrap.hidden = false;
+      const pct = p.total ? Math.round((100 * p.downloaded) / p.total) : 0;
+      if (fill) fill.style.width = pct + '%';
+      if (dlText)
+        dlText.textContent =
+          mb(p.downloaded) +
+          ' of ' +
+          mb(p.total) +
+          ' — ' +
+          pct +
+          '%' +
+          etaText(p.etaSecs);
+      if (spinText) spinText.textContent = 'Downloading the model…';
+    } else if (p.phase === 'downloaded') {
+      wrap.hidden = false;
+      if (fill) fill.style.width = '100%';
+      if (dlText)
+        dlText.textContent =
+          mb(p.downloaded) + ' downloaded — saved in this browser.';
+      if (spinText) spinText.textContent = 'Loading the model…';
+    } else if (p.phase === 'loading') {
+      wrap.hidden = false;
+      if (spinText) spinText.textContent = 'Loading the model…';
+    }
+  };
+  const hideDl = () => {
+    if (wrap) wrap.hidden = true;
+  };
   const ask = async () => {
     const q = input.value.trim();
     if (!q) {
@@ -433,21 +494,25 @@ function wireAskBox() {
     P_ASK_BUSY = true;
     btn.disabled = true;
     out.innerHTML =
-      '<b>Thinking…</b> ' +
+      '<b>Working…</b> ' +
       (P_SESSION
         ? 'The model is already loaded — generating now.'
-        : 'First question: downloading the 63.6 MB model file and loading it into this browser. This happens once; later questions reuse it.');
+        : 'Getting the model ready — the bar above shows the download or the loading. This happens once; later questions reuse the saved copy.');
     try {
-      const text = await generatePhysics(q, 40);
+      const text = await generatePhysics(q, 40, onProgress);
+      hideDl();
       out.innerHTML =
         '<b>Model:</b> ' +
         esc(text) +
         '<div class="math-note" style="margin-top:8px">Generated live from the trained weights, in your browser — nothing was sent anywhere. The model continues text; it does not know facts. Check anything it says.</div>';
     } catch (e) {
+      hideDl();
       out.innerHTML =
         '<b>Could not answer.</b> ' +
         esc(e.message) +
         ' Your question was not sent anywhere.';
+      const st = $('pAskStatus');
+      if (st) st.textContent = 'Could not answer: ' + e.message;
     }
     P_ASK_BUSY = false;
     btn.disabled = false;
@@ -754,46 +819,139 @@ function loadOrtScript() {
 // (ai-brain-physics-model), so later questions reuse it. If the
 // cache is unavailable (private mode, storage full), the plain
 // fetch still works — it just downloads again next time.
-async function fetchModelBytes() {
+//
+// Two traps the v4.9 code hit, both fixed here:
+//   1. The old host was a GitHub release asset. Its redirect
+//      lands on a host that sends no CORS headers, so a browser
+//      fetch can never read it. The manifest now points at a
+//      Dropbox share, which does send Access-Control-Allow-Origin.
+//   2. cache.put() of a redirected response throws (the stored
+//      response's URL is not the requested one), and the old
+//      code swallowed that error — so even a successful fetch
+//      never stuck. The bytes are now stored as a fresh Response
+//      built from the downloaded bytes, which the cache accepts,
+//      and a failed store is ignored (the next question just
+//      downloads again).
+// The download streams (ReadableStream reader) so the progress
+// bar shows real bytes. onProgress is called with phases:
+//   {phase:'cached'} — served from the browser cache
+//   {phase:'downloading', downloaded, total, etaSecs} — streaming
+//   {phase:'downloaded', downloaded, total} — stored in the cache
+//   {phase:'loading'} — the model session is being built
+async function fetchModelBytes(onProgress) {
   const url = P_MANIFEST.model_url;
+  const total = P_MANIFEST.model_bytes || 0;
+  const report = (p) => {
+    if (onProgress) onProgress(p);
+  };
+  // 1. The browser cache first — the usual path after the first
+  //    question.
   try {
-    const cache = await caches.open(
-      'ai-brain-physics-model'
-    );
+    const cache = await caches.open('ai-brain-physics-model');
     const hit = await cache.match(url);
-    if (hit) return await hit.arrayBuffer();
-    const res = await fetch(url);
-    if (!res.ok)
-      throw new Error(
-        'The model file could not be downloaded (HTTP ' +
-          res.status +
-          '). The model file may not be in the release yet.'
-      );
-    cache.put(url, res.clone()).catch(() => {});
-    return await res.arrayBuffer();
+    if (hit) {
+      report({ phase: 'cached' });
+      return new Uint8Array(await hit.arrayBuffer());
+    }
   } catch (e) {
-    if (String(e.message).indexOf('could not be downloaded') !== -1)
-      throw e;
-    const res = await fetch(url);
-    if (!res.ok)
-      throw new Error(
-        'The model file could not be downloaded (HTTP ' +
-          res.status +
-          '). The model file may not be in the release yet — ' +
-          'add model_quantized.onnx to the v4.9-model release and reload.'
-      );
-    return await res.arrayBuffer();
+    // Cache unavailable — fall through to a plain download.
   }
+  // 2. Streaming download with real progress.
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    // A fetch() throw is a blocked request (CORS, offline) — the
+    // response never arrived. Name it plainly so the page can
+    // say so instead of going quiet.
+    throw new Error(
+      'The model file could not be downloaded — the browser blocked the request (' +
+        e.message +
+        '). The file lives at ' +
+        url +
+        ' — that link must allow any browser to read it.'
+    );
+  }
+  if (!res.ok) {
+    if (res.status === 403)
+      throw new Error(
+        'The model file refused the download (HTTP 403). The file is shared on Dropbox but not public yet — open the link settings for model_quantized.onnx and set it to “Anyone with the link”, then ask again.'
+      );
+    throw new Error(
+      'The model file could not be downloaded (HTTP ' + res.status + ').'
+    );
+  }
+  const len =
+    Number(
+      (res.headers && res.headers.get('content-length')) || total
+    ) || total;
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    const t0 = Date.now();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.byteLength;
+      let etaSecs = null;
+      const secs = (Date.now() - t0) / 1000;
+      if (secs > 1 && got > 0 && len > got)
+        etaSecs = Math.round(((len - got) / got) * secs);
+      report({
+        phase: 'downloading',
+        downloaded: got,
+        total: len,
+        etaSecs
+      });
+    }
+    const all = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) {
+      all.set(c, off);
+      off += c.byteLength;
+    }
+    try {
+      const cache = await caches.open('ai-brain-physics-model');
+      await cache.put(url, new Response(all));
+    } catch (e) {
+      // The store failed — the model still works this once.
+    }
+    report({ phase: 'downloaded', downloaded: got, total: len });
+    return all;
+  }
+  // No stream (an old browser): one-shot download, same store.
+  const buf = await res.arrayBuffer();
+  try {
+    const cache = await caches.open('ai-brain-physics-model');
+    await cache.put(url, new Response(new Uint8Array(buf)));
+  } catch (e) {}
+  report({ phase: 'downloaded', downloaded: buf.byteLength, total: len });
+  return new Uint8Array(buf);
 }
 
 // ---------- the loaded model session (built once, reused) ----------
-async function ensurePhysicsSession() {
+// The file's one Trilu node was replaced with Range + LessOrEqual
+// before upload (weights untouched) because onnxruntime-web's
+// WASM backend has no Trilu kernel — the Python verifier runs
+// it fine, the browser could not even build a session.
+async function ensurePhysicsSession(onProgress) {
   if (P_SESSION) return P_SESSION;
   await loadOrtScript();
-  const buf = await fetchModelBytes();
-  P_SESSION = await window.ort.InferenceSession.create(buf, {
-    executionProviders: ['wasm']
-  });
+  const bytes = await fetchModelBytes(onProgress);
+  if (onProgress) onProgress({ phase: 'loading' });
+  try {
+    P_SESSION = await window.ort.InferenceSession.create(bytes, {
+      executionProviders: ['wasm']
+    });
+  } catch (e) {
+    throw new Error(
+      'The model file downloaded but the browser could not load it as a model (' +
+        e.message +
+        '). The file may be damaged — try again, and if it keeps failing the model file needs re-uploading.'
+    );
+  }
   return P_SESSION;
 }
 
@@ -805,8 +963,8 @@ async function ensurePhysicsSession() {
 // the most likely next piece — up to 40 new pieces, stopping
 // early on <|endoftext|> (id 0). int64 tensors need BigInt
 // values, hence BigInt64Array.
-async function generatePhysics(prompt, maxTokens) {
-  const session = await ensurePhysicsSession();
+async function generatePhysics(prompt, maxTokens, onProgress) {
+  const session = await ensurePhysicsSession(onProgress);
   const ort = window.ort;
   const ids = tokenizePhysics(prompt).map((t) => t.id);
   if (!ids.length)

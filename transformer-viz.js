@@ -258,7 +258,7 @@ function renderAttnGrid() {
     (T_DATA.sentence || tokens.join(' ')) +
     '”. Showing the ' +
     headName +
-    ' — each row is the word doing the looking, each column the word being looked at. Darker blue = more attention. The upper triangle is always empty: the causal mask stops a word looking at later words. Tap a cell to read its exact weight.';
+    ' — each row is the word doing the looking, each column the word being looked at. Darker blue = more attention. The upper triangle is always empty: the causal mask stops a word looking at later words. The table under each heatmap prints the same weights as numbers, so the values are visible without tapping; tapping a cell still reads one weight out loud.';
   grid.appendChild(cap);
   layers.forEach((layer, i) => {
     const box = document.createElement('div');
@@ -271,6 +271,25 @@ function renderAttnGrid() {
     cv.height = 300;
     cv.className = 't-attn-canvas';
     box.appendChild(cv);
+    // The exact weights, printed on the box: the same matrix
+    // the heatmap draws (the current head setting), as numbers,
+    // so the values are visible without tapping anything. Rows
+    // are the looking words, columns the looked-at words.
+    const matrix = attnMatrixFor(layer);
+    const nums = document.createElement('div');
+    let tbl = '<table class="sim-table t-attn-nums"><tr><th></th>';
+    tokens.forEach((t) => {
+      tbl += '<th>' + esc(t) + '</th>';
+    });
+    tbl += '</tr>';
+    (matrix || []).forEach((row, r) => {
+      tbl += '<tr><th>' + esc(tokens[r]) + '</th>';
+      for (let c = 0; c < tokens.length; c++)
+        tbl += '<td>' + fmt(row ? row[c] || 0 : 0, 2) + '</td>';
+      tbl += '</tr>';
+    });
+    nums.innerHTML = tbl + '</table>';
+    box.appendChild(nums);
     const read = document.createElement('div');
     read.className = 'vec-status';
     read.textContent = 'Tap a cell to read its exact weight.';
@@ -297,7 +316,7 @@ function renderAttnGrid() {
         ').';
     });
     grid.appendChild(box);
-    drawOneAttn(cv, i, attnMatrixFor(layer), tokens);
+    drawOneAttn(cv, i, matrix, tokens);
   });
 }
 

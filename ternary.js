@@ -323,7 +323,11 @@ export async function initTernary(getLiveDemo, toggleDemo) {
       'Ready — predicting with the ternary model.';
     $('tChatStatus').textContent =
       'Ready — the ternary model is listening.';
-    renderAllTernary();
+    // Wire the ask boxes as soon as the weights are ready — before
+    // any visual renders. The handlers guard on T_READY, so wiring
+    // early is safe, and a visual that fails to render can no
+    // longer leave the buttons unwired (and dead).
+    wireTControls();
   } catch (e) {
     setDot('tWeightsDot', 'failed');
     setBadge(
@@ -335,6 +339,19 @@ export async function initTernary(getLiveDemo, toggleDemo) {
     $('tChatStatus').textContent =
       'The ternary weights could not load. ' + e.message;
     return;
+  }
+  // Rendering is separate from loading: a visual that fails to
+  // render is a rendering failure, not a weights failure, and it
+  // must not pretend otherwise or touch the ask boxes (wired
+  // above). The failure is written on the detail line instead.
+  try {
+    renderAllTernary();
+  } catch (e) {
+    const d = $('tLoadDetail');
+    if (d)
+      d.textContent =
+        'The ternary weights loaded and the ask boxes work, but a visual on this tab could not render: ' +
+        e.message;
   }
   // Training record is optional — the numbers still show without it.
   try {
@@ -528,7 +545,6 @@ function renderAllTernary() {
   renderTFwdDisplay();
   renderTPreStats();
   renderTPreSamples();
-  wireTControls();
   tRunNextWord();
 }
 
