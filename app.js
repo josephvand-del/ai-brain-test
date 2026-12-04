@@ -71,7 +71,18 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.7.3';
+const APP_VERSION = 'v4.8';
+
+// The worker controlling this page when its script first ran.
+// Sampled at module evaluation — the earliest moment this file
+// can see — so registerSW() can tell a missed update from a
+// first install. A page that already had a worker can be
+// updated; a page that had none cannot, so this stays null on
+// a first visit and the update banner never fires there.
+const SW_CONTROLLER_AT_BOOT =
+  'serviceWorker' in navigator
+    ? navigator.serviceWorker.controller
+    : null;
 
 // ---------- state ----------
 let VOCAB = null,
@@ -2822,6 +2833,23 @@ function registerSW() {
         // A new worker is already waiting (a newer version was
         // pushed).
         if (reg.waiting) showSwUpdate();
+        // The missed-update case (the v4.7.3 bug): the new worker
+        // calls skipWaiting() on install, so it can activate and
+        // claim the page BEFORE init() attaches the
+        // controllerchange listener below. By the time this runs,
+        // reg.waiting is null (the worker is active, not waiting)
+        // and updatefound never fires for this page — so without
+        // this check the open page silently stays stale. If a
+        // worker controlled the page at boot and a DIFFERENT
+        // worker is active now, the page is stale: offer the
+        // reload. Same worker (or no worker at boot — a first
+        // visit) means no banner.
+        if (
+          SW_CONTROLLER_AT_BOOT &&
+          reg.active &&
+          reg.active !== SW_CONTROLLER_AT_BOOT
+        )
+          showSwUpdate();
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
@@ -2838,28 +2866,36 @@ function registerSW() {
         console.warn('Service worker registration failed:', e);
       });
   });
-  // A new worker took control — the new version is ready.
+  // A new worker took control — the new version is ready. Gated
+  // on having had a controller at boot: on a first visit the
+  // first worker claims the page and this fires with no previous
+  // controller — that is an install, not an update, so no banner.
+  // Only a page that already had a worker can be updated.
   navigator.serviceWorker.addEventListener(
     'controllerchange',
-    showSwUpdate
+    () => {
+      if (SW_CONTROLLER_AT_BOOT) showSwUpdate();
+    }
   );
 }
 
 // ---------- view switching: Next Word Prediction <-> ternary /
 // physics / optimizations ----------
-const VIEWS = ['main', 'ternary', 'physics', 'opt'];
+const VIEWS = ['main', 'ternary', 'physics', 'opt', 'transformer'];
 function showView(name) {
   const views = {
     main: $('mainView'),
     ternary: $('ternaryView'),
     physics: $('physicsView'),
-    opt: $('optView')
+    opt: $('optView'),
+    transformer: $('transformerView')
   };
-  if (!views.main || !views.ternary || !views.physics || !views.opt)
+  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer)
     return;
   VIEWS.forEach((v) => {
     views[v].hidden = v !== name;
   });
+  updateBottomBar(name);
   window.scrollTo(0, 0);
   if (name === 'main') {
     // Returning to this tab starts nothing: since v4.7.2 the
@@ -2893,6 +2929,22 @@ function showView(name) {
             el.textContent =
               'The physics tab could not load: ' + e.message;
         });
+    }
+  } else if (name === 'transformer') {
+    // Same rule as the other tabs: opening the tab starts nothing —
+    // the transformer learner only trains after its own Start
+    // training button is pressed. Lazily loads transformer.js on
+    // first visit (see loadTransformerModule); if the module or its
+    // weights have not landed yet, the tab says so.
+    loadTransformerModule();
+    // Lazily load the layer visuals too (transformer-viz.js); if
+    // the import fails, the visuals stay in their honest empty
+    // state ("not computed yet") — initTransformer is defensive.
+    if (!window.__xfVizLoaded) {
+      window.__xfVizLoaded = true;
+      import('./transformer-viz.js')
+        .then((m) => m.initTransformer())
+        .catch(() => { /* viz stays in its honest empty state */ });
     }
   } else if (name === 'opt') {
     if (!window.__optLoaded) {
@@ -2943,6 +2995,12 @@ function initDrawer() {
   if (dt)
     dt.addEventListener('click', () => {
       showView('ternary');
+      close();
+    });
+  const dXf = $('drawerTransformer');
+  if (dXf)
+    dXf.addEventListener('click', () => {
+      showView('transformer');
       close();
     });
   const dp = $('drawerPhysics');
@@ -3372,3 +3430,730 @@ function init() {
   loadAll();
 }
 init();
+
+// ---------- v4.8: the transformer tab ----------
+// The 12-layer transformer version of the small word-prediction
+// model (d_model 64, 4 heads, context 32, same 10,004-word vocab
+// and same Wikipedia corpus/split as the RNN). Its module
+// (transformer.js) is written and gradcheck-validated (max rel err
+// 6.4e-3); its shipped weights (weights-transformer.b64) are still
+// training (NumPy run, ~3.9 h) and have not landed yet. This
+// section is the tab's own wiring — the live learner, the
+// shipped-model ask/chat, and the bottom-bar counters — and it
+// degrades honestly when the weights have not landed yet: the
+// ask/chat boxes stay disabled and say so, instead of faking
+// answers. Nothing here trains on page open and nothing
+// auto-starts on tab switch: same button-gated rule as the RNN
+// learner (v4.7.2).
+
+// The transformer's shipped training tokens: 2,049,748 — the
+// corpus size, same Simple Wikipedia text and split as the RNN
+// (train-loss.json corpusTokens, verified; relayed by the parent
+// from the trainer). The counters below read this constant
+// (shipped + live words).
+const TRANSFORMER_SHIPPED_TOKENS = 2049748;
+// Shipped tokens of the RNN / ternary models (train-loss.json
+// corpusTokens, verified): the same Simple Wikipedia text.
+const RNN_SHIPPED_TOKENS = 2049748;
+// Learning rate for the transformer live learner, per training
+// window (trainStep does one Adam step per window, 16 windows per
+// demo step). Measured in Node (v4.8 probe, 30 steps each):
+//   lr 0.005: loss 3.968 -> 3.590
+//   lr 0.002: loss 3.926 -> 3.469
+//   lr 0.001: loss 3.991 -> 3.374
+// 0.002 is the middle value: a steady visible drop with the least
+// overshoot risk over hundreds of steps (16 Adam steps land per
+// demo step, so even 0.002 learns fast).
+const XF_DEMO_LR = 0.002;
+
+let XF_MOD = null; // transformer.js module namespace, once imported
+let XPRE = null; // shipped transformer { params }
+let XPRE_READY = false;
+let XDEMO = null; // live transformer learner (fresh, trains in-browser)
+let XDEMO_READY = false;
+let xfChatBusy = false;
+let xfNextState = null;
+
+// ---------- transformer module loading ----------
+// Lazily imported on first visit to the tab (called from
+// showView). If transformer.js is absent, the tab reports the
+// failure and the Start button stays disabled — no fake learner.
+function loadTransformerModule() {
+  if (window.__xfLoaded) {
+    xfMaybeInit();
+    return;
+  }
+  window.__xfLoaded = true;
+  import('./transformer.js')
+    .then((m) => {
+      XF_MOD = m;
+      loadXfWeights();
+      xfMaybeInit();
+    })
+    .catch((e) => {
+      const el = $('xfLoadDetail');
+      if (el)
+        el.textContent =
+          'The transformer module could not load: ' + e.message;
+      setBadge(
+        'xfDemoBadge',
+        'Live learner — transformer.js has not landed yet'
+      );
+      const st = $('xfTrainStatus');
+      if (st)
+        st.textContent =
+          'Live learner — waiting for transformer.js to land.';
+    });
+}
+
+// Build the live learner once the module, the vocabulary, and the
+// demo slice are all ready. Called from the bottom-bar heartbeat
+// (updateWordCounters), so a slow demo slice just means a late
+// start, not a missed one — and opening the tab early is safe.
+function xfMaybeInit() {
+  if (XDEMO || !XF_MOD) return;
+  if (VOCAB) {
+    setDot('xfVocabDot', 'ready');
+    setBadge(
+      'xfVocabBadge',
+      'Vocabulary — ' +
+        V.toLocaleString() +
+        ' words ready (the same 10,000 most common English words)'
+    );
+  }
+  if (!DEMO_READY || !DEMO) return;
+  initXfDemo();
+}
+
+// Shipped transformer weights (weights-transformer.b64). If the
+// file has not landed yet, the ask/chat boxes stay disabled and
+// say so; the live learner is independent of them.
+async function loadXfWeights() {
+  if (!XF_MOD) return;
+  try {
+    const res = await fetch('weights-transformer.b64');
+    if (!res.ok)
+      throw new Error('weights-transformer.b64: HTTP ' + res.status);
+    const b64 = (await res.text()).trim();
+    // deserializeParams returns the whole model (params, Adam
+    // state, dimensions) — the same shape makeTransformer builds —
+    // so it is used as-is, exactly as PRE is used for the RNN.
+    XPRE = XF_MOD.deserializeParams(b64, V);
+    XPRE_READY = true;
+    setDot('xfWeightsDot', 'ready');
+    const pc =
+      typeof XF_MOD.paramCount === 'function'
+        ? XF_MOD.paramCount(V)
+        : null;
+    setBadge(
+      'xfWeightsBadge',
+      'Trained weights — ready' +
+        (pc ? ' (' + pc.toLocaleString() + ' parameters)' : '')
+    );
+    $('xfNextBtn').disabled = false;
+    $('xfChatInput').disabled = false;
+    $('xfChatSend').disabled = false;
+    $('xfNextStatus').textContent =
+      'Ready — predicting with the transformer.';
+    $('xfChatStatus').textContent =
+      'Ready — the transformer is listening.';
+  } catch (e) {
+    setDot('xfWeightsDot', 'failed');
+    setBadge(
+      'xfWeightsBadge',
+      'Trained weights — not available yet: ' + e.message
+    );
+    $('xfNextStatus').textContent =
+      'The transformer weights have not landed yet — this box becomes live when they do.';
+    $('xfChatStatus').textContent =
+      'No trained weights yet — this box becomes live when the model is trained and uploaded.';
+  }
+}
+
+// ---------- the transformer live learner ----------
+// Mirrors initDemo/demoTrainStepOnce/demoTick for the RNN learner:
+// a fresh model on the SAME demo slice (DEMO.stream), 16 windows
+// per step, same sampled-softmax training. The only difference is
+// the machine inside the step: XF_MOD.trainStep does one
+// transformer's forward + backward + Adam for a window, and the
+// module's own comment says the live learner calls it per window.
+// transformer.js API (confirmed, gradcheck-validated): CTX = 32,
+// makeTransformer(V, seed), trainStep(model, input, target,
+// sampleNeg, rng, lr) returning the window loss (a number),
+// nextProbsFull(model, promptIds) -> { probs, h } with
+// pad/bos/unk/eos masked BEFORE softmax, generate(model,
+// promptIds, inv, opts) with the same masking discipline,
+// forward(model, inputIds, opts) -> { hidden, attn, logits, h, T }
+// (hidden has 13 entries: block-0 input + 12 block outputs;
+// attn[l] is layer l's attention), deserializeParams(b64, V)
+// returning the whole model, paramCount(V) = 1,252,244.
+function initXfDemo() {
+  const T = XF_MOD;
+  const seqLen = T.CTX;
+  if (!seqLen) {
+    const el = $('xfLoadDetail');
+    if (el)
+      el.textContent =
+        'transformer.js does not export CTX — the live learner cannot start.';
+    return;
+  }
+  const seed = 42 + Math.floor(Math.random() * 1000);
+  XDEMO = {
+    model: T.makeTransformer(V, seed),
+    stream: DEMO.stream,
+    sents: DEMO.sents,
+    negTable: DEMO.negTable,
+    rng: R.mulberry32(777),
+    steps: 0,
+    running: false,
+    timer: null,
+    lossHist: [],
+    userPaused: false,
+    lastBatch: [],
+    sample: null,
+    birth: null,
+    seqLen,
+    wordsPerStep: 16 * seqLen
+  };
+  // Fixed sample window for the displays.
+  XDEMO.sample = {
+    input: Array.from(DEMO.stream.slice(0, seqLen)),
+    target: Array.from(DEMO.stream.slice(1, seqLen + 1))
+  };
+  XDEMO.birth = {
+    firstGen: T.generate(
+      XDEMO.model,
+      R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3),
+      VOCAB,
+      { maxNew: 12, temp: 0.01, topK: 1, rng: XDEMO.rng }
+    )
+      .map((g) => g.word)
+      .join(' '),
+    paramCount:
+      typeof T.paramCount === 'function' ? T.paramCount(V) : null
+  };
+  XDEMO_READY = true;
+  setDot('xfDemoDot', 'ready');
+  xfRenderBadge();
+  renderXfGuessDisplay();
+  renderXfLossDisplay();
+  renderXfTrainStats();
+  renderXfDemoGen();
+  xfDrawLoss();
+  const btn = $('xfStartBtn');
+  if (btn) btn.disabled = false;
+  xfSyncTrainButtons();
+}
+function xfSampleNeg(r) {
+  return R.sampleNegTable(r, XDEMO.negTable);
+}
+function xfTrainStepOnce() {
+  const m = XDEMO.model;
+  let loss = 0;
+  const batch = [];
+  for (let b = 0; b < 16; b++) {
+    const start =
+      (XDEMO.rng() * (XDEMO.stream.length - XDEMO.seqLen - 1)) | 0;
+    const input = Array.from(
+      XDEMO.stream.slice(start, start + XDEMO.seqLen)
+    );
+    const target = Array.from(
+      XDEMO.stream.slice(start + 1, start + XDEMO.seqLen + 1)
+    );
+    const r = XF_MOD.trainStep(
+      m,
+      input,
+      target,
+      xfSampleNeg,
+      XDEMO.rng,
+      XF_DEMO_LR
+    );
+    loss += r;
+    batch.push(input.map((id) => VOCAB[id]).join(' '));
+  }
+  XDEMO.lastBatch = batch;
+  XDEMO.steps++;
+  XDEMO.lossHist.push(loss / 16);
+}
+function xfTick() {
+  if (!XDEMO || !XDEMO.running) return;
+  const t0 = performance.now();
+  do {
+    xfTrainStepOnce();
+  } while (performance.now() - t0 < 25);
+  renderXfTrainStats();
+  if (XDEMO.steps % 10 === 0) {
+    renderXfGuessDisplay();
+    renderXfLossDisplay();
+  }
+  if (XDEMO.steps % 20 === 0) xfDrawLoss();
+  if (XDEMO.steps % 100 === 0) renderXfDemoGen();
+  XDEMO.timer = setTimeout(xfTick, 16);
+}
+// One source of truth for the transformer tab's Start/Pause button,
+// derived from XDEMO alone — the transformer learner is independent
+// of the RNN learner, so its button is synced separately.
+function xfTrainBtnLabel() {
+  if (!XDEMO) return 'Start training';
+  if (XDEMO.running) return 'Pause training';
+  return XDEMO.steps > 0 ? 'Resume training' : 'Start training';
+}
+function xfTrainStatusText() {
+  if (!XDEMO_READY || !XDEMO)
+    return 'Live learner — waiting for the transformer module…';
+  if (XDEMO.running)
+    return (
+      'Live learner — training now, step ' +
+      XDEMO.steps +
+      '. Press Pause training to stop it.'
+    );
+  if (XDEMO.steps === 0)
+    return (
+      'Live learner — ready and waiting. ' +
+      'Press Start training to begin.'
+    );
+  return (
+    'Live learner — paused at step ' +
+    XDEMO.steps +
+    '. Press Resume training to continue.'
+  );
+}
+function xfSyncTrainButtons() {
+  const b = $('xfStartBtn');
+  if (b) b.textContent = xfTrainBtnLabel();
+}
+function xfStart() {
+  if (!XDEMO_READY || XDEMO.running) return;
+  XDEMO.running = true;
+  XDEMO.timer = setTimeout(xfTick, 16);
+  xfSyncTrainButtons();
+  xfRenderBadge();
+}
+function xfPause() {
+  if (!XDEMO || !XDEMO.running) return;
+  XDEMO.running = false;
+  clearTimeout(XDEMO.timer);
+  xfSyncTrainButtons();
+  xfRenderBadge();
+}
+function xfToggle() {
+  if (!XDEMO_READY) return;
+  if (XDEMO.running) {
+    xfPause();
+    XDEMO.userPaused = true;
+  } else {
+    XDEMO.userPaused = false;
+    xfStart();
+  }
+}
+function xfRenderBadge() {
+  if (!XDEMO_READY || !XDEMO) return;
+  const slice = XDEMO.stream.length.toLocaleString();
+  if (XDEMO.steps === 0)
+    setBadge(
+      'xfDemoBadge',
+      XDEMO.userPaused
+        ? 'Live learner — paused before it started'
+        : 'Live learner — waiting for Start training'
+    );
+  else if (XDEMO.running)
+    setBadge(
+      'xfDemoBadge',
+      'Live learner — training now, step ' +
+        XDEMO.steps +
+        ' (' +
+        slice +
+        ' words of Wikipedia in its slice)'
+    );
+  else
+    setBadge(
+      'xfDemoBadge',
+      'Live learner — paused at step ' +
+        XDEMO.steps +
+        ' (' +
+        (XDEMO.steps * XDEMO.wordsPerStep).toLocaleString() +
+        ' words fed so far)'
+    );
+  const st = $('xfTrainStatus');
+  if (st) st.textContent = xfTrainStatusText();
+}
+
+// ---------- transformer live-learner displays ----------
+// Loss display: the RNN tab measures loss on a fixed sample window
+// via forwardWindow; the transformer module's forward returns
+// per-layer attention + hidden states, not a sample-window loss,
+// so this display reports the real batch loss instead — the latest
+// batch and the recent average, both from trainStep's returns.
+// (If the module later reports a sample-window loss, this display
+// gains that row; nothing here is estimated.)
+function renderXfLossDisplay() {
+  if (!XDEMO_READY) return;
+  const n = Math.min(20, XDEMO.lossHist.length);
+  const avg =
+    XDEMO.lossHist.slice(-n).reduce((a, c) => a + c, 0) /
+    Math.max(1, n);
+  const last = XDEMO.lossHist.length
+    ? XDEMO.lossHist[XDEMO.lossHist.length - 1]
+    : null;
+  $('xfLossDisplay').innerHTML =
+    '<div class="row"><span>Loss on the latest batch (16 windows)</span><b>' +
+    (last === null ? '—' : fmt(last, 3)) +
+    '</b></div>' +
+    '<div class="row"><span>Loss, recent average (last 20 steps)</span><b>' +
+    (XDEMO.lossHist.length ? fmt(avg, 3) : '—') +
+    '</b></div>' +
+    '<div class="row"><span>Steps trained so far</span><b>' +
+    XDEMO.steps +
+    '</b></div>' +
+    '<div class="row"><span>Words fed so far</span><b>' +
+    (XDEMO.steps * XDEMO.wordsPerStep).toLocaleString() +
+    '</b></div>';
+}
+// Next-word chances for a prompt, from the live learner.
+// Prefers nextProbsFull(model, ids) — confirmed in
+// transformer.js, same masking discipline as R.nextProbsFull —
+// and otherwise reads the last position's distribution out of
+// forward(model, ids): forward returns { hidden, attn, logits,
+// h, T } with logits for the last position only, so those are
+// softmaxed here. (The fallback's logits are unmasked; the
+// nextProbsFull path is the real one.)
+function xfTopProbs(promptIds) {
+  const T = XF_MOD;
+  if (typeof T.nextProbsFull === 'function') {
+    const r = T.nextProbsFull(XDEMO.model, promptIds);
+    return r.probs || r;
+  }
+  const fwd = T.forward(XDEMO.model, promptIds);
+  if (!fwd) return null;
+  if (fwd.probs) return fwd.probs;
+  if (fwd.lastProbs) return fwd.lastProbs;
+  if (fwd.logits) {
+    const lg = fwd.logits;
+    let mx = -Infinity;
+    for (let i = 0; i < lg.length; i++) if (lg[i] > mx) mx = lg[i];
+    const probs = new Float64Array(lg.length);
+    let s = 0;
+    for (let i = 0; i < lg.length; i++) {
+      probs[i] = Math.exp(lg[i] - mx);
+      s += probs[i];
+    }
+    for (let i = 0; i < lg.length; i++) probs[i] /= s;
+    return probs;
+  }
+  return null;
+}
+function renderXfGuessDisplay() {
+  if (!XDEMO_READY) return;
+  const promptIds = R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3);
+  const probs = xfTopProbs(promptIds);
+  if (!probs) {
+    $('xfGuessDisplay').textContent =
+      'The transformer module did not return next-word chances for this prompt.';
+    return;
+  }
+  const idx = Array.from({ length: probs.length }, (_, i) => i)
+    .sort((a, b) => probs[b] - probs[a])
+    .slice(0, 3);
+  const rows = idx
+    .map(
+      (i) =>
+        '<div class="row"><span>“' +
+        esc(VOCAB[i]) +
+        '”</span><b>' +
+        (probs[i] * 100).toFixed(1) +
+        '%</b></div>'
+    )
+    .join('');
+  $('xfGuessDisplay').innerHTML =
+    'After reading “' +
+    SAMPLE_PROMPT +
+    '”, the learner’s top guesses for the next word are (step ' +
+    XDEMO.steps +
+    '):' +
+    rows;
+}
+function renderXfDemoGen() {
+  if (!XDEMO_READY) return;
+  const gen = XF_MOD.generate(
+    XDEMO.model,
+    R.tokenizeWords(SAMPLE_PROMPT, wordToId, 3),
+    VOCAB,
+    { maxNew: 16, temp: 0.8, topK: 40, rng: XDEMO.rng }
+  );
+  $('xfDemoGen').innerHTML =
+    'After ' +
+    XDEMO.steps +
+    ' steps it writes: <b>“' +
+    esc(
+      SAMPLE_PROMPT + ' ' + gen.map((g) => g.word).join(' ')
+    ) +
+    '”</b>';
+}
+function renderXfTrainStats() {
+  if (!XDEMO_READY) return;
+  const n = Math.min(20, XDEMO.lossHist.length);
+  const avg =
+    XDEMO.lossHist.slice(-n).reduce((a, c) => a + c, 0) /
+    Math.max(1, n);
+  $('xfTrainStats').textContent =
+    'Steps: ' +
+    XDEMO.steps +
+    ' · Words fed: ' +
+    (XDEMO.steps * XDEMO.wordsPerStep).toLocaleString() +
+    ' · Loss (recent avg): ' +
+    (XDEMO.lossHist.length ? fmt(avg, 3) : '—');
+  xfRenderBadge();
+}
+function xfDrawLoss() {
+  const cv = $('xfLossCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width,
+    H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const data = XDEMO ? XDEMO.lossHist : [];
+  if (data.length < 2) return;
+  let mx = 0;
+  data.forEach((v) => {
+    mx = Math.max(mx, v);
+  });
+  mx = Math.max(mx, 0.1);
+  ctx.strokeStyle = '#2f6fed';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = 8 + (i / (data.length - 1)) * (W - 16);
+    const y = H - 14 - (v / mx) * (H - 28);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.fillStyle = '#9aa0b0';
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.fillText(
+    'transformer loss over training — it should fall as it learns',
+    8,
+    14
+  );
+}
+
+// ---------- transformer: ask the shipped model ----------
+// Mirrors runNextWord / keepWriting / sendChat, reading the
+// shipped transformer (XPRE) instead of the shipped RNN (PRE).
+// The prompt inputs live in the bottom bar; the displays stay here.
+function xfRunNextWord() {
+  if (!XPRE_READY) return;
+  const text = $('xfNextInput').value;
+  const ids = R.tokenizeWords(text, wordToId, 3);
+  if (!ids.length) {
+    $('xfNextStatus').textContent = 'Type a few words first.';
+    return;
+  }
+  xfNextState = {
+    ids,
+    words:
+      String(text)
+        .toLowerCase()
+        .match(/[a-z]+(?:'[a-z]+)?/g) || []
+  };
+  const probs = xfTopProbsForModel(XPRE, ids);
+  if (!probs) {
+    $('xfNextStatus').textContent =
+      'The transformer module did not return next-word chances.';
+    return;
+  }
+  const idx = Array.from({ length: probs.length }, (_, i) => i)
+    .sort((a, b) => probs[b] - probs[a])
+    .slice(0, 5);
+  const top = idx[0];
+  $('xfTop5').innerHTML = idx
+    .map((i) => {
+      const pct = probs[i] * 100;
+      return (
+        '<div class="top5-row"><span class="w">' +
+        esc(VOCAB[i]) +
+        '</span><span class="bar"><i style="width:' +
+        Math.min(100, pct * 4) +
+        '%"></i></span><span class="p">' +
+        pct.toFixed(1) +
+        '%</span></div>'
+      );
+    })
+    .join('');
+  $('xfNextStatus').textContent =
+    'Top guess: “' +
+    VOCAB[top] +
+    '” at ' +
+    (probs[top] * 100).toFixed(1) +
+    '%.';
+  $('xfBuiltSentence').innerHTML =
+    esc(xfNextState.words.join(' ')) + ' <b>…</b>';
+  $('xfKeepBtn').disabled = false;
+  xfNextState.top = top;
+}
+// Same chances as xfTopProbs, but for a given model (the shipped
+// one) instead of the live learner.
+function xfTopProbsForModel(model, promptIds) {
+  const T = XF_MOD;
+  if (typeof T.nextProbsFull === 'function') {
+    const r = T.nextProbsFull(model, promptIds);
+    return r.probs || r;
+  }
+  const fwd = T.forward(model, promptIds);
+  if (!fwd) return null;
+  if (fwd.probs) return fwd.probs;
+  if (fwd.lastProbs) return fwd.lastProbs;
+  if (fwd.logits) {
+    const lg = fwd.logits;
+    let mx = -Infinity;
+    for (let i = 0; i < lg.length; i++) if (lg[i] > mx) mx = lg[i];
+    const probs = new Float64Array(lg.length);
+    let s = 0;
+    for (let i = 0; i < lg.length; i++) {
+      probs[i] = Math.exp(lg[i] - mx);
+      s += probs[i];
+    }
+    for (let i = 0; i < lg.length; i++) probs[i] /= s;
+    return probs;
+  }
+  return null;
+}
+function xfKeepWriting() {
+  if (!XPRE_READY || !xfNextState || xfNextState.top === undefined)
+    return;
+  xfNextState.words.push(VOCAB[xfNextState.top]);
+  xfNextState.ids.push(xfNextState.top);
+  $('xfNextInput').value = xfNextState.words.join(' ');
+  $('xfBuiltSentence').innerHTML =
+    esc(xfNextState.words.join(' ')) + ' <b>…</b>';
+  xfRunNextWord();
+}
+function xfSendChat() {
+  if (!XPRE_READY || xfChatBusy) return;
+  const raw = $('xfChatInput').value.trim();
+  if (!raw) return;
+  const ids = R.tokenizeWords(raw, wordToId, 3);
+  if (!ids.length) {
+    $('xfChatStatus').textContent = 'Type a few ordinary words first.';
+    return;
+  }
+  xfChatBusy = true;
+  $('xfChatSend').disabled = true;
+  const log = $('xfChatLog');
+  const userDiv = document.createElement('div');
+  userDiv.className = 'chat-msg user';
+  userDiv.innerHTML = '<b>You:</b> ' + esc(raw);
+  log.appendChild(userDiv);
+  const modelDiv = document.createElement('div');
+  modelDiv.className = 'chat-msg model';
+  modelDiv.innerHTML =
+    '<b>Model:</b> <span class="chat-out"></span><span class="stream-cursor"></span>';
+  log.appendChild(modelDiv);
+  const out = modelDiv.querySelector('.chat-out');
+  $('xfChatInput').value = '';
+  $('xfChatStatus').textContent = 'Writing…';
+  const gen = XF_MOD.generate(XPRE, ids, VOCAB, {
+    maxNew: 24,
+    temp: 0.8,
+    topK: 40,
+    rng: Math.random
+  });
+  const words = gen.map((g) => g.word);
+  let i = 0;
+  const tick = () => {
+    if (i < words.length) {
+      out.textContent += (i === 0 ? '' : ' ') + words[i];
+      i++;
+      setTimeout(tick, 90);
+    } else {
+      const cur = modelDiv.querySelector('.stream-cursor');
+      if (cur) cur.remove();
+      $('xfChatStatus').textContent =
+        'Done — it wrote ' + words.length + ' words from its weights.';
+      xfChatBusy = false;
+      $('xfChatSend').disabled = false;
+    }
+  };
+  tick();
+  modelDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ---------- bottom bar: one group per tab + live word counters ----------
+// A counter is shipped training tokens + live words this browser's
+// learner has actually processed this session:
+//   RNN / ternary: 2,049,748 + DEMO.steps × 16 × 24 (the learner
+//     reads 16 windows of 24 words per step; the ternary tab shows
+//     the same learner, so its counter is the same number).
+//   transformer: TRANSFORMER_SHIPPED_TOKENS + XDEMO.steps × 16 ×
+//     SEQ_LEN (wordsPerStep, read off the learner when it builds).
+//   physics: no trained weights — its bar reads "not trained yet"
+//     and is never written by this function.
+// The totals are computed from the learners' step counts, so a
+// counter climbs only while its learner is training and stands
+// still when paused or not started — switching tabs cannot move
+// one, because the step count does not move with the tab.
+const BB_GROUPS = {
+  main: 'bbMain',
+  ternary: 'bbTernary',
+  physics: 'bbPhysics',
+  opt: 'bbOpt',
+  transformer: 'bbTransformer'
+};
+function updateBottomBar(name) {
+  for (const [view, id] of Object.entries(BB_GROUPS)) {
+    const el = $(id);
+    if (el) el.hidden = view !== name;
+  }
+  updateWordCounters();
+}
+function rnnWordsLive() {
+  return DEMO_READY && DEMO ? DEMO.steps * 16 * R.SEQ_LEN : 0;
+}
+function xfWordsLive() {
+  return XDEMO ? XDEMO.steps * XDEMO.wordsPerStep : 0;
+}
+function updateWordCounters() {
+  // Heartbeat retry for the transformer learner: if its module has
+  // loaded but the demo slice was not ready yet, build it now.
+  xfMaybeInit();
+  const rnnTotal = RNN_SHIPPED_TOKENS + rnnWordsLive();
+  const rnnText =
+    'RNN — <b>' + rnnTotal.toLocaleString() + '</b> words trained';
+  const terText =
+    'Ternary — <b>' + rnnTotal.toLocaleString() + '</b> words trained';
+  const xfTotal = TRANSFORMER_SHIPPED_TOKENS + xfWordsLive();
+  const xfText =
+    'Transformer — <b>' +
+    xfTotal.toLocaleString() +
+    '</b> words trained';
+  const set = (id, html) => {
+    const el = $(id);
+    if (el) el.innerHTML = html;
+  };
+  set('bbCountRnnNext', rnnText);
+  set('bbCountRnnChat', rnnText);
+  set('bbCountTerNext', terText);
+  set('bbCountTerChat', terText);
+  set('bbCountXfNext', xfText);
+  set('bbCountXfChat', xfText);
+  set('bbCountOptRnn', rnnText);
+  set('bbCountOptXf', xfText);
+}
+
+// ---------- v4.8 wiring (runs once, at module load) ----------
+// The transformer tab's buttons are wired here, not in init():
+// init() is quoted verbatim in the walkthrough, and this wiring
+// is new in v4.8. The elements exist from page load (their view is
+// hidden, not absent), so wiring at module load is safe.
+$('xfStartBtn').addEventListener('click', xfToggle);
+$('xfNextBtn').addEventListener('click', xfRunNextWord);
+$('xfNextInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') xfRunNextWord();
+});
+$('xfKeepBtn').addEventListener('click', xfKeepWriting);
+$('xfChatSend').addEventListener('click', xfSendChat);
+$('xfChatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') xfSendChat();
+});
+updateBottomBar('main');
+setInterval(updateWordCounters, 250);

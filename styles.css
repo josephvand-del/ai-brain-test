@@ -288,9 +288,9 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .wt-sum::before { content: "\25b8  "; color: #9ec5ff; }
 .wt-details[open] .wt-sum::before { content: "\25be  "; color: #9ec5ff; }
 .wt-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-.wt-code { margin: 0; padding: 12px 14px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.5; color: #d6dae6; background: #10131a; border-top: 1px solid #262b36; white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; }
+.wt-code { grid-column: 1; grid-row: 1; margin: 0; padding: 12px 14px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.5; color: #d6dae6; background: #10131a; border-top: 1px solid #262b36; white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; }
 .wt-code code { font-family: inherit; }
-.wt-explain { padding: 12px 14px; font-size: 0.95rem; color: #c6cbda; border-top: 1px solid #262b36; min-width: 0; }
+.wt-explain { grid-column: 1; grid-row: 3; padding: 12px 14px; font-size: 0.95rem; color: #c6cbda; border-top: 1px solid #262b36; min-width: 0; }
 .wt-explain p { margin: 0 0 10px; }
 .wt-explain p:last-child { margin-bottom: 0; }
 .wt-explain b { color: #fff; }
@@ -345,6 +345,32 @@ footer { color: #7d8394; font-size: 0.88rem; padding-bottom: 28px; }
 .tk-com { color: #8a91a3; font-style: italic; } /* comment */
 .tk-bi { color: #c9708f; } /* built-in: shipped with the language */
 /* --- Walkthrough copy button + line reference (v4.7.2) --- */
-.wt-copy { grid-column: 1; justify-self: end; align-self: start; margin: 6px 0 10px; padding: 4px 10px; font-size: 0.8rem; background: #171a21; color: #9aa0b0; border: 1px solid #262b36; border-radius: 6px; cursor: pointer; }
+/* v4.8: grid-row pinned in the base rule too (was desktop-only). The
+   base grid no longer depends on auto-placement — the exact class of
+   bug that put the explanation beside the button at desktop in v4.7.2.
+   Desktop query overrides with the same values for code/copy and
+   row 1 for the explanation, so this is desktop-neutral. */
+.wt-copy { grid-column: 1; grid-row: 2; justify-self: end; align-self: start; margin: 6px 0 10px; padding: 4px 10px; font-size: 0.8rem; background: #171a21; color: #9aa0b0; border: 1px solid #262b36; border-radius: 6px; cursor: pointer; }
 .wt-copy:hover { color: #e8eaf0; border-color: #2f6fed; }
 .wt-loc { font-weight: 400; font-size: 0.8rem; color: #7d8394; margin-left: 8px; }
+
+/* --- Bottom bar (v4.8): prompt inputs + live word counters --- */
+/* One group per tab, sitting at the bottom of the page below the
+   open tab; showView shows the group for the open tab. Each cell
+   holds one prompt input and its model's live word counter:
+   shipped training tokens + words this browser's learner has
+   actually processed this session. The counter climbs only while
+   its learner is training, because it is computed from the
+   learner's step count. Two cells side by side on wide screens,
+   stacked on narrow ones. */
+.bottom-bar { max-width: 720px; margin: 0 auto 18px; padding: 0 16px; }
+.bb-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #171a21; border: 1px solid #262b36; border-radius: 14px; padding: 14px; }
+.bb-group[hidden] { display: none; }
+.bb-cell { min-width: 0; }
+.bb-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #9ec5ff; margin-bottom: 8px; }
+.bb-count { font-size: 0.88rem; color: #9aa0b0; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.bb-count b { color: #7be3a8; }
+.bb-note { font-size: 0.9rem; color: #9aa0b0; margin: 8px 0 0; }
+@media (max-width: 560px) {
+  .bb-group { grid-template-columns: 1fr; }
+}
