@@ -414,3 +414,19 @@ body:has(#physicsView:not([hidden])) #siteHero { display: none; }
    label) must fit a phone screen. */
 .t-attn-nums { font-size: 0.8rem; margin-top: 8px; }
 .t-attn-nums th, .t-attn-nums td { padding: 4px 3px; }
+
+/* --- v4.9.4: Testing + Sampling tabs --- */
+/* The quiz table reuses .sim-table but reads left-to-right: the
+   question and answer columns are sentences, not numbers. */
+.t-table th, .t-table td { text-align: left; font-weight: 400; }
+.t-table th:first-child, .t-table td:first-child { text-align: center; }
+.t-pass { color: #4ade80; font-weight: 700; }
+.t-fail { color: #ef5350; font-weight: 700; }
+.t-notrun { color: #9aa0b0; }
+.t-load { color: #ef5350; margin-top: 8px; }
+/* The sampling knobs: one control per line, same dark select as
+   the angle picker. */
+.knobs label { display: block; margin: 10px 0; }
+.knobs input[type="range"] { width: min(320px, 70%); vertical-align: middle; }
+.knobs input[type="number"] { width: 70px; padding: 6px 8px; font-size: 1rem; border-radius: 8px; border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none; }
+#sModel { padding: 10px 12px; font-size: 1rem; border-radius: 10px; border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none; }

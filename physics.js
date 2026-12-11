@@ -1026,3 +1026,29 @@ async function generatePhysics(prompt, maxTokens, onProgress) {
   }
   return decodePhysicsIds(outIds);
 }
+
+// ---------- one-question ask for the Testing + Sampling tabs ----------
+// The same greedy generator the ask box uses, exposed so the new
+// tabs can ask the physics model without driving the ask box's
+// buttons. Returns the full generated text (the question echoed,
+// then the model's continuation). Throws with a plain message
+// when the weights are not available or the model fails — never
+// a made-up answer. The download (63.6 MB) happens on the first
+// call, with progress reported through onProgress exactly like
+// the ask box; later calls reuse the saved session.
+export async function generatePhysicsText(prompt, maxTokens, onProgress) {
+  if (!P_WEIGHTS_READY || !P_MANIFEST) {
+    throw new Error(
+      'No trained weights to answer with — the model file could not be found.'
+    );
+  }
+  return generatePhysics(prompt, maxTokens, onProgress);
+}
+
+// Whether the weights manifest has reported the trained weights
+// ready. The manifest loads in the background when initPhysics
+// runs, so callers that need the model (the Testing tab's quiz)
+// wait on this instead of guessing.
+export function physicsWeightsReady() {
+  return !!(P_WEIGHTS_READY && P_MANIFEST);
+}

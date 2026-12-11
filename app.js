@@ -71,7 +71,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.9.3';
+const APP_VERSION = 'v4.9.4';
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -2881,16 +2881,18 @@ function registerSW() {
 
 // ---------- view switching: Next Word Prediction <-> ternary /
 // physics / optimizations ----------
-const VIEWS = ['main', 'ternary', 'physics', 'opt', 'transformer'];
+const VIEWS = ['main', 'ternary', 'physics', 'opt', 'transformer', 'testing', 'sampling'];
 function showView(name) {
   const views = {
     main: $('mainView'),
     ternary: $('ternaryView'),
     physics: $('physicsView'),
     opt: $('optView'),
-    transformer: $('transformerView')
+    transformer: $('transformerView'),
+    testing: $('testingView'),
+    sampling: $('samplingView')
   };
-  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer)
+  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer || !views.testing || !views.sampling)
     return;
   VIEWS.forEach((v) => {
     views[v].hidden = v !== name;
@@ -2956,6 +2958,37 @@ function showView(name) {
           if (el)
             el.textContent =
               'The optimizations view could not load: ' + e.message;
+        });
+    }
+  } else if (name === 'testing') {
+    // Same rule as the other tabs: opening the tab starts nothing —
+    // the quiz only runs when its Run button is pressed. Lazily
+    // loads testing.js on first visit; if the module has not
+    // landed yet, the tab says so.
+    if (!window.__testingLoaded) {
+      window.__testingLoaded = true;
+      import('./testing.js')
+        .then((m) => m.initTesting(modelGetters()))
+        .catch((e) => {
+          const el = $('tLoadDetail');
+          if (el)
+            el.textContent =
+              'The testing tab could not load: ' + e.message;
+        });
+    }
+  } else if (name === 'sampling') {
+    // Same rule: opening the tab generates nothing — only the
+    // Generate button does. Lazily loads sampling.js on first
+    // visit; if the module has not landed yet, the tab says so.
+    if (!window.__samplingLoaded) {
+      window.__samplingLoaded = true;
+      import('./sampling.js')
+        .then((m) => m.initSampling(modelGetters()))
+        .catch((e) => {
+          const el = $('sLoadDetail');
+          if (el)
+            el.textContent =
+              'The sampling tab could not load: ' + e.message;
         });
     }
   }
@@ -3430,6 +3463,72 @@ function init() {
   loadAll();
 }
 init();
+
+// ---------- shared model access for the Testing + Sampling tabs ----------
+// The new tabs live in their own modules (testing.js, sampling.js),
+// lazy-loaded from showView like the other tabs. They cannot see
+// app.js's top-level lets (modules have their own scope), so the
+// access they need is passed in as getters:
+//   getRnn — the finished RNN (PRE) or null while its weights
+//     have not landed yet; the tab says so instead of faking it.
+//   getVocab — the shared 10,004-word vocabulary (needed by both
+//     generators to turn words into ids), or null while it has
+//     not loaded yet.
+//   ensureTransformer — loads the transformer module + shipped
+//     weights on demand (the same loadTransformerModule the
+//     transformer tab uses) and waits until they are ready.
+//   askPhysics — loads physics.js on demand, waits for the
+//     weights manifest, then asks the physics model one question
+//     through its greedy generator.
+let PHYS_MOD = null;
+let PHYS_MOD_PROMISE = null;
+function ensurePhysicsModule() {
+  if (PHYS_MOD) return Promise.resolve(PHYS_MOD);
+  if (PHYS_MOD_PROMISE) return PHYS_MOD_PROMISE;
+  PHYS_MOD_PROMISE = import('./physics.js').then(async (m) => {
+    await m.initPhysics();
+    // The manifest loads in the background inside initPhysics,
+    // so wait for it before handing the module out — otherwise
+    // the first question would fail while the manifest was still
+    // in flight.
+    const deadline = Date.now() + 60000;
+    while (!m.physicsWeightsReady()) {
+      if (Date.now() > deadline)
+        throw new Error(
+          'The physics weights manifest could not load — see the Physics tab for the reason.'
+        );
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    PHYS_MOD = m;
+    return m;
+  });
+  return PHYS_MOD_PROMISE;
+}
+function ensureTransformerReady(timeoutMs) {
+  loadTransformerModule();
+  const deadline = Date.now() + (timeoutMs || 60000);
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      if (XPRE_READY && XF_MOD) resolve({ mod: XF_MOD, model: XPRE });
+      else if (Date.now() > deadline)
+        reject(new Error('The transformer weights have not landed yet.'));
+      else setTimeout(tick, 200);
+    };
+    tick();
+  });
+}
+function modelGetters() {
+  return {
+    getRnn: () =>
+      PRE_READY ? { R, model: PRE, vocab: VOCAB, wordToId } : null,
+    getVocab: () => (VOCAB ? { vocab: VOCAB, wordToId } : null),
+    ensureTransformer: () => ensureTransformerReady(60000),
+    askPhysics: async (prompt, maxTokens, onProgress) => {
+      const m = await ensurePhysicsModule();
+      return m.generatePhysicsText(prompt, maxTokens, onProgress);
+    }
+  };
+}
 
 // ---------- v4.8: the transformer tab ----------
 // The 12-layer transformer version of the small word-prediction
@@ -4103,7 +4202,9 @@ const BB_GROUPS = {
   ternary: 'bbTernary',
   physics: 'bbPhysics',
   opt: 'bbOpt',
-  transformer: 'bbTransformer'
+  transformer: 'bbTransformer',
+  testing: 'bbTesting',
+  sampling: 'bbSampling'
 };
 function updateBottomBar(name) {
   for (const [view, id] of Object.entries(BB_GROUPS)) {
@@ -4166,5 +4267,10 @@ $('xfChatSend').addEventListener('click', xfSendChat);
 $('xfChatInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') xfSendChat();
 });
+// The Testing + Sampling drawer buttons are wired here for the
+// same reason: initDrawer is quoted verbatim in the walkthrough,
+// and these two tabs are new in v4.9.4. showView handles the rest.
+$('drawerTesting').addEventListener('click', () => showView('testing'));
+$('drawerSampling').addEventListener('click', () => showView('sampling'));
 updateBottomBar('main');
 setInterval(updateWordCounters, 250);
