@@ -46,7 +46,7 @@
 //     builds them, backwardWindow fills them, adamStep applies
 //     them (clipped to +-5, same as rnn.js).
 
-// AI Brain Tests v4.8 — shared transformer core (small word-level
+// AI Brain Tests v4.9.3 — shared transformer core (small word-level
 // language model). No DOM, no imports except the shared helpers
 // from rnn.js: usable from Node (the trainer) and the browser (the
 // page), so the live-training demo and the pre-trained model are

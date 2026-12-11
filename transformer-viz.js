@@ -20,7 +20,7 @@
 //   ATTN_MAX — attention weights run 0 to 1; the colour scale
 //     maps 0 to the palest blue and 1 to the darkest.
 
-// AI Brain Tests v4.8 — "More Layers". The visuals for the
+// AI Brain Tests v4.9.3 — "More Layers". The visuals for the
 // 12-layer transformer tab. This file draws NOTHING from
 // invented numbers: every heatmap cell, every journey dot, and
 // every nearest neighbour comes from the trainer's dumps.
