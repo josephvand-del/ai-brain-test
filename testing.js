@@ -45,7 +45,7 @@ const esc = (s) =>
 // share digits, and only the unit tells them apart. Every v and u
 // is part of the expected answer shown, so a perfect answer
 // always passes.
-const FACTS = [
+export const FACTS = [
   { q: 'What is the speed of light in a vacuum?', expect: '299792458 meters per second.', v: '299792458', u: 'meter' },
   { q: 'What is the value of the gravitational constant G?', expect: '6.674 times 10 to the power of minus 11 newton square meters per kilogram squared.', v: '6.674', u: 'newton' },
   { q: "What is Planck's constant?", expect: '6.626 times 10 to the power of minus 34 joule seconds.', v: '6.626', u: 'joule' },
@@ -107,7 +107,12 @@ function normTokens(s) {
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .split(/\s+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    // Singular/plural must not decide PASS: the expected answers
+    // say "meters"/"coulombs"/"kilograms" while the unit checks
+    // say "meter"/"coulomb"/"kilogram". Strip one trailing s
+    // (but not from words like "mass") on both sides alike.
+    .map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t));
 }
 
 // Does the token list contain the needle as a whole run of tokens?
@@ -129,7 +134,7 @@ function containsSeq(hay, needle) {
   return false;
 }
 
-function scoreFact(f, text) {
+export function scoreFact(f, text) {
   const toks = normTokens(text);
   if (!toks.length) return false;
   if (!containsSeq(toks, normTokens(f.v))) return false;
@@ -146,6 +151,9 @@ let busy = false;
 // results[model][i] = null (not run yet) | { text, pass } | { error }
 const results = { rnn: [], xf: [], phys: [] };
 for (const k of Object.keys(results)) results[k] = FACTS.map(() => null);
+// Shared with the Big AI tab so its 50-question score can sit next
+// to these baselines when they have been run this session.
+export const TEST_RESULTS = results;
 
 function setStatus(text) {
   const el = $('tStatus');

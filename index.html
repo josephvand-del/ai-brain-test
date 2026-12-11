@@ -25,6 +25,7 @@
   <button class="drawer-item" id="drawerOpt">Optimizations</button>
   <button class="drawer-item" id="drawerTesting">Testing</button>
   <button class="drawer-item" id="drawerSampling">Sampling</button>
+  <button class="drawer-item" id="drawerBigAi">Big AI — 0.5B</button>
   <div class="drawer-exp">
     <button class="drawer-item drawer-exp-title" id="exp1Title" aria-expanded="false" aria-controls="exp1Desc">Second-Layer Clustering</button>
     <div class="drawer-desc" id="exp1Desc" hidden><p>A second layer built on top of the finished model. Group the 10,004 word vectors into clusters after training (k-means), then build an inverted index: to find a word's neighbors, check the cluster centers first and search only inside the best one or two clusters. About 15x fewer comparisons than searching all 10,000 words, no retraining, and the model itself doesn't change. It's approximate, so it can occasionally miss the true closest word. Coming later — not built yet.</p></div>
@@ -1121,7 +1122,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1&#x27;s cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = &#x27;v4.9.4&#x27;;
+const APP_VERSION = &#x27;v4.9.5&#x27;;
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -1178,11 +1179,11 @@ const PLOT_WORDS = [
 ];
 </code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Every page needs shared state — the boxes where the vocabulary, the finished model, the live learner, and the training record live while the page runs. This block creates those boxes and the small helpers every other function uses. The most important distinction in the whole file is drawn here: PRE is the finished, trained model (it only ever answers), and DEMO is the live learner (it starts knowing nothing and learns while you watch). Mix those two up and everything you see stops making sense — so when a display looks wrong, check which of the two it is reading first.</p>
 <p><b>Walk through it.</b> The code opens with a variable map — every key number in this file, what it is in plain words, and what it connects to — so read the map first and the code second. The map is part of app.js itself, at the very top.</p>
-<p>The file opens by importing everything from rnn.js as R. Then three tiny helpers: $ is shorthand for finding a page element by its id; fmt formats a number to a fixed number of decimals; esc escapes &amp;, &lt;, &gt; and quotes so words typed by the user cannot break the page’s HTML. setDot and setBadge update the little status dots and badges in the header. APP_VERSION is v4.9.4, the version of the running code. SW_CONTROLLER_AT_BOOT records which service worker controlled the page when its script first ran, so registerSW can tell a missed update from a first install. Then the shared state: VOCAB and wordToId (the word list and its lookup map), V (vocabulary size), PRE (the finished model) and PRE_READY, TRAIN_REC (the training record), DEMO (the live learner) and DEMO_READY. SAMPLE_PROMPT is “the cat sat on the”, the sentence used in every demo on the tab, and PLOT_WORDS is the 28 words drawn in the Step 2 geometry views.</p>
+<p>The file opens by importing everything from rnn.js as R. Then three tiny helpers: $ is shorthand for finding a page element by its id; fmt formats a number to a fixed number of decimals; esc escapes &amp;, &lt;, &gt; and quotes so words typed by the user cannot break the page’s HTML. setDot and setBadge update the little status dots and badges in the header. APP_VERSION is v4.9.5, the version of the running code. SW_CONTROLLER_AT_BOOT records which service worker controlled the page when its script first ran, so registerSW can tell a missed update from a first install. Then the shared state: VOCAB and wordToId (the word list and its lookup map), V (vocabulary size), PRE (the finished model) and PRE_READY, TRAIN_REC (the training record), DEMO (the live learner) and DEMO_READY. SAMPLE_PROMPT is “the cat sat on the”, the sentence used in every demo on the tab, and PLOT_WORDS is the 28 words drawn in the Step 2 geometry views.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Two models live on the page at once — PRE, the finished model you talk to, and DEMO, the newborn that learns live — and they are the same code with different weights, so the shared state keeps them apart explicitly: nothing about the finished model may be overwritten by the learner, and the learner’s training never touches the finished weights. The esc helper is a security rule disguised as a tiny function: anything the user types goes through it before it becomes HTML, so a typed “&lt;script&gt;” is displayed as text instead of running. And the fixed SAMPLE_PROMPT is a measurement choice: every demo on the tab asks the same sentence, so the newborn’s nonsense, the learner’s improving guesses and the finished model’s sentence are directly comparable.</p>
 <p><b>Try it yourself.</b> None that change the model — this file loads it, displays it and runs the small live learner; the knobs that change what the model knows live in rnn.js and train.mjs. The only choices here are presentational: PLOT_WORDS picks which 28 words get drawn in Step 2 (change the list and the geometry pictures change, the model does not), and SAMPLE_PROMPT picks the sentence every demo uses (change it and every demo’s text changes, the model does not).</p>
 <p class="wt-note">See it: Every step on the Next Word Prediction tab reads from this shared state.</p>
-<p class="wt-modelnote">What the model is doing: Setting the stage: the page keeps two copies of the same model — the finished one you talk to, and a fresh one that learns live — plus the word list they both share.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="3429"><summary class="wt-sum">init() — wire the whole page up and start loading<span class="wt-loc">app.js · lines 3429–3464</span></summary><div class="wt-grid"><pre class="wt-code"><code>function init() {
+<p class="wt-modelnote">What the model is doing: Setting the stage: the page keeps two copies of the same model — the finished one you talk to, and a fresh one that learns live — plus the word list they both share.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="3446"><summary class="wt-sum">init() — wire the whole page up and start loading<span class="wt-loc">app.js · lines 3446–3481</span></summary><div class="wt-grid"><pre class="wt-code"><code>function init() {
   // Stamp the running version into the footer first, so the page
   // itself says which code is executing even if the service worker
   // served a mix.
@@ -2118,7 +2119,7 @@ function syncTrainButtons() {
 <p><b>Why this way — and what goes wrong the other way.</b> The lock exists because generation is not instant: it runs a full softmax per word, and two generations overlapping would interleave their words into one garbled message. The 90-millisecond reveal is pure theatre — all 24 words are generated up front, then shown one at a time so it reads like typing — and the word count at the end is the honest part: it tells you how many words the model actually wrote before it chose to stop. The “ordinary words first” check is there because an empty or all-unknown prompt tokenizes to nothing, and generating from nothing would produce the model’s favourite sentence starter with no connection to anything you said.</p>
 <p><b>Try it yourself.</b> The generate call here is the most convenient place on the page to try temperature and topK: it uses up to 24 words at temperature 0.8, topK 40 — the same as renderDemoGen. Edit those two numbers, reload, and talk to the model again: a higher temperature makes the replies stranger and more varied, a lower one makes them safer and more repetitive, and topK 1 makes it greedy (expect the loops from keepWriting). This is the lowest-effort experiment in the whole project: no retraining, no rebuild, just two numbers and a reload.</p>
 <p class="wt-note">See it: “Talk to it” at the bottom of the Next Word Prediction tab. <a href="#chat">Try it: Talk to it</a></p>
-<p class="wt-modelnote">What the model is doing: A conversation with the weights: your words in, the model’s words out, one at a time — nothing retrieved, nothing quoted.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="2885"><summary class="wt-sum">showView(name) — switch between the seven tabs<span class="wt-loc">app.js · lines 2885–2995</span></summary><div class="wt-grid"><pre class="wt-code"><code>function showView(name) {
+<p class="wt-modelnote">What the model is doing: A conversation with the weights: your words in, the model’s words out, one at a time — nothing retrieved, nothing quoted.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="2885"><summary class="wt-sum">showView(name) — switch between the eight tabs<span class="wt-loc">app.js · lines 2885–3012</span></summary><div class="wt-grid"><pre class="wt-code"><code>function showView(name) {
   const views = {
     main: $('mainView'),
     ternary: $('ternaryView'),
@@ -2126,9 +2127,10 @@ function syncTrainButtons() {
     opt: $('optView'),
     transformer: $('transformerView'),
     testing: $('testingView'),
-    sampling: $('samplingView')
+    sampling: $('samplingView'),
+    bigai: $('bigAiView')
   };
-  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer || !views.testing || !views.sampling)
+  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer || !views.testing || !views.sampling || !views.bigai)
     return;
   VIEWS.forEach((v) =&gt; {
     views[v].hidden = v !== name;
@@ -2177,7 +2179,7 @@ function syncTrainButtons() {
     loadTransformerModule();
     // Lazily load the layer visuals too (transformer-viz.js); if
     // the import fails, the visuals stay in their honest empty
-    // state (&quot;not computed yet&quot;) — initTransformer is defensive.
+    // state ("not computed yet") — initTransformer is defensive.
     if (!window.__xfVizLoaded) {
       window.__xfVizLoaded = true;
       import('./transformer-viz.js')
@@ -2227,14 +2229,30 @@ function syncTrainButtons() {
               'The sampling tab could not load: ' + e.message;
         });
     }
+  } else if (name === 'bigai') {
+    // Same rule, stronger: opening the tab downloads nothing —
+    // neither the WebLLM engine nor any model weights. Both wait
+    // for the tab's own Load button. Lazily loads bigai.js (a
+    // small local module) on first visit.
+    if (!window.__bigAiLoaded) {
+      window.__bigAiLoaded = true;
+      import('./bigai.js')
+        .then((m) =&gt; m.initBigAi())
+        .catch((e) =&gt; {
+          const el = $('bLoadStatus');
+          if (el)
+            el.textContent =
+              'The Big AI tab could not load: ' + e.message;
+        });
+    }
   }
 }
-</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Seven tabs, one page: this is the switchboard. Showing a tab means hiding the other six and telling the newly shown tab to draw itself — some tabs only build their displays the first time you visit them, which is why switching tabs can feel like a small loading step. The drawer is the same idea for the sidebar menu. The lesson is about state: the page keeps all seven tabs alive at once, and the switch only changes which one you see.</p>
+</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Eight tabs, one page: this is the switchboard. Showing a tab means hiding the other seven and telling the newly shown tab to draw itself — some tabs only build their displays the first time you visit them, which is why switching tabs can feel like a small loading step. The drawer is the same idea for the sidebar menu. The lesson is about state: the page keeps all eight tabs alive at once, and the switch only changes which one you see.</p>
 <p><b>Walk through it.</b> It collects the seven views (main, ternary, physics, opt, transformer, testing, sampling) and returns if any is missing; it hides every view except the named one, shows that tab’s prompt inputs in the bottom bar, and scrolls to the top. Returning to the Next Word Prediction tab starts nothing — since v4.7.2 only a button press starts the learner, and switching tabs must never start it behind your back. Switching to the ternary tab is the same (its live demo shows the same learner) and lazily loads ternary.js on first visit — passing it the learner and the toggle, so that tab’s own Start training button drives the same learner — reporting load errors in that tab; the physics, opt, transformer, testing and sampling tabs lazily load their own modules the same way on first visit. The transformer tab has its own independent learner, so opening it starts nothing either — its own Start training button is the only thing that starts it.</p>
-<p><b>Why this way — and what goes wrong the other way.</b> Only one view is visible at a time, and the others are hidden rather than destroyed, so switching back is instant and the live learner keeps its weights. There is no restart-on-return rule any more: since v4.7.2 switching tabs never starts the learner, and the only thing that starts or stops it is your own button press — which is why a learner you paused stays paused however many tabs you visit. Lazy loading keeps the first visit fast: the ternary, physics, optimization and transformer code are fetched only when you open their tabs, instead of all seven tabs’ code loading up front.</p>
+<p><b>Why this way — and what goes wrong the other way.</b> Only one view is visible at a time, and the others are hidden rather than destroyed, so switching back is instant and the live learner keeps its weights. There is no restart-on-return rule any more: since v4.7.2 switching tabs never starts the learner, and the only thing that starts or stops it is your own button press — which is why a learner you paused stays paused however many tabs you visit. Lazy loading keeps the first visit fast: the ternary, physics, optimization and transformer code are fetched only when you open their tabs, instead of all eight tabs’ code loading up front.</p>
 <p><b>Try it yourself.</b> None — this is navigation. The thing it protects is the live learner’s continuity: your experiment on the Next Word Prediction tab keeps running while you check the Optimizations tab, unless you paused it yourself.</p>
 <p class="wt-note">See it: The tab bar at the top of the page.</p>
-<p class="wt-modelnote">What the model is doing: The tab switcher — and the reason the live learner keeps its weights, exactly where you left them, while you look at the other tabs.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="2997"><summary class="wt-sum">initDrawer() — the slide-out sidebar menu<span class="wt-loc">app.js · lines 2997–3063</span></summary><div class="wt-grid"><pre class="wt-code"><code>// ----- slide-out sidebar (Next Word Prediction + experiments) -----
+<p class="wt-modelnote">What the model is doing: The tab switcher — and the reason the live learner keeps its weights, exactly where you left them, while you look at the other tabs.</p></div></div></details><details class="wt-details" data-file="app.js" data-start="3014"><summary class="wt-sum">initDrawer() — the slide-out sidebar menu<span class="wt-loc">app.js · lines 3014–3080</span></summary><div class="wt-grid"><pre class="wt-code"><code>// ----- slide-out sidebar (Next Word Prediction + experiments) -----
 function initDrawer() {
   const btn = $('menuBtn'),
     drawer = $('drawer'),
@@ -2300,12 +2318,12 @@ function initDrawer() {
   };
   wireExp('exp1Title', 'exp1Desc');
   wireExp('exp2Title', 'exp2Desc');
-}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Seven tabs, one page: this is the switchboard. Showing a tab means hiding the other six and telling the newly shown tab to draw itself — some tabs only build their displays the first time you visit them, which is why switching tabs can feel like a small loading step. The drawer is the same idea for the sidebar menu. The lesson is about state: the page keeps all seven tabs alive at once, and the switch only changes which one you see.</p>
+}</code></pre><button class="wt-copy" type="button">Copy</button><div class="wt-explain"><p><b>The idea in one sentence.</b> Eight tabs, one page: this is the switchboard. Showing a tab means hiding the other seven and telling the newly shown tab to draw itself — some tabs only build their displays the first time you visit them, which is why switching tabs can feel like a small loading step. The drawer is the same idea for the sidebar menu. The lesson is about state: the page keeps all eight tabs alive at once, and the switch only changes which one you see.</p>
 <p><b>Walk through it.</b> It finds the menu button, drawer and scrim, and returns if any is missing. open adds the open class, shows the scrim, freezes page scrolling, and marks the button expanded; close reverses all of that. The button toggles between them, clicking the scrim closes, pressing Escape closes, and the five drawer entries switch to their tab and close. A small helper, wireExp, makes the two experiment titles expand and collapse their descriptions, toggling the aria-expanded attribute.</p>
 <p><b>Why this way — and what goes wrong the other way.</b> Every closer exists because users close things in different ways — the button, the dimmed background, the Escape key — and a drawer with only one way out traps people. Freezing the page scroll while the drawer is open stops the page underneath from moving while you are trying to read the menu, and the aria-expanded attribute is what lets a screen reader know whether the experiment descriptions are open or closed. The drawer entries close the drawer as they switch tabs, so one tap both navigates and tidies up.</p>
 <p><b>Try it yourself.</b> None — this is the menu. Nothing here touches the model, the learner, or any training setting.</p>
 <p class="wt-note">See it: The menu button in the page header.</p>
-<p class="wt-modelnote">What the model is doing: The menu: open, close, Escape to close, and seven entries that jump to the tabs (five wired here, Testing and Sampling at module load).</p></div></div></details><details class="wt-details" data-file="app.js" data-start="3065"><summary class="wt-sum">highlightCode() + wireWalkthroughCode() — colouring the walkthrough code and copying it<span class="wt-loc">app.js · lines 3065–3427</span></summary><div class="wt-grid"><pre class="wt-code"><code>// ---------- walkthrough: syntax highlighting + copy buttons -----
+<p class="wt-modelnote">What the model is doing: The menu: open, close, Escape to close, and eight entries that jump to the tabs (five wired here, Testing, Sampling and Big AI at module load).</p></div></div></details><details class="wt-details" data-file="app.js" data-start="3082"><summary class="wt-sum">highlightCode() + wireWalkthroughCode() — colouring the walkthrough code and copying it<span class="wt-loc">app.js · lines 3082–3444</span></summary><div class="wt-grid"><pre class="wt-code"><code>// ---------- walkthrough: syntax highlighting + copy buttons -----
 // Hand-rolled, vendored, offline-safe: no CDN, no new file, no
 // service-worker change. highlightCode wraps tokens in spans; it
 // only ever reads a block's textContent, so the code text itself
@@ -11384,6 +11402,70 @@ let T_TRACE = 0;</code></pre><button class="wt-copy" type="button">Copy</button>
 </section>
 </main>
 
+
+<main id="bigAiView" hidden>
+<section class="step" id="bMain">
+  <div class="step-num">Big AI</div>
+  <h2>Half a billion parameters, loaded layer by layer</h2>
+  <p>The models on the other tabs are tiny and trained here. This tab loads a real pretrained model — <b>Qwen2.5-0.5B-Instruct</b>, about half a billion parameters — into your browser, so you can talk to it and experiment on it. The 1.5B and 3B options below are the same family scaled up. <b>Nothing downloads when you open this tab.</b> The engine and the weights only start moving when you press Load.</p>
+  <p><b>What is a layer?</b> A transformer is a stack of layers. Your words enter at the bottom as numbers, each layer re-reads them and sharpens what they mean in context, and the top layer turns the result into a guess at the next token. The 0.5B model has <b>24 layers</b>. When you press Load, watch them light up as the weight shards stream in — that is the model physically arriving, piece by piece, instead of a spinner you have to trust. If the download stalls, you can see exactly where it stalled.</p>
+  <p><b>The honest limit.</b> Loading layer by layer does not shrink the final memory bill. Once loaded, every layer lives in GPU memory at once, plus room for the conversation. What makes a half-billion-parameter model fit at all is <b>4-bit quantization</b>: each weight is stored in 4 bits instead of 16 or 32, so the download is about 290 MB instead of about 1 GB — at a small cost in smarts. Streaming shows you the arrival; quantization is what makes it fit.</p>
+  <p><b>Phone or computer?</b> The 0.5B is the phone-sized one: a modern phone with WebGPU and roughly 1 GB of GPU memory to spare has a real chance, but old or low-memory phones will fail or get the tab killed. The 1.5B (about 1.6 GB of GPU memory) is a maybe on many modern phones and comfortable on a computer. The 3B (about 2.4 GB) is borderline on any phone and fine on a computer. Every option below shows its real download size and memory need before you commit to it.</p>
+  <div id="bModelCards"></div>
+  <div class="input-row">
+    <button id="bLoadBtn" class="btn primary">Load selected model</button>
+    <button id="bUnloadBtn" class="btn" disabled>Unload (free GPU memory)</button>
+  </div>
+  <div class="chat-status" id="bLoadStatus">Nothing loaded yet — and nothing downloaded. Pick a model (the 0.5B is pre-selected) and press Load.</div>
+  <div class="chat-status" id="bLoadedInfo"></div>
+  <div class="progress-wrap" id="bProgressWrap" hidden>
+    <div class="progress-bar"><div class="progress-fill" id="bProgressFill"></div></div>
+    <div class="progress-text" id="bProgressText"></div>
+    <p class="math-note" id="bProgressRaw"></p>
+  </div>
+  <p class="math-note" id="bLayerLabel"></p>
+  <div class="b-layers" id="bLayerStack"></div>
+  <p class="math-note">After the first load, WebLLM caches the weights in this browser, so loading the same model again should be much faster and usually needs no re-download — unless the browser evicts the cache to free space. The engine code still comes from a CDN, so full offline use is not promised. Your words never leave this device: the model runs here, on your GPU.</p>
+</section>
+<section class="step" id="bExperiment">
+  <div class="step-num">Experiment</div>
+  <h2>Turn the knobs on a real model</h2>
+  <p><b>System prompt</b> — the standing instruction the model reads before every reply. Rewrite it and the same model becomes a pirate, a tutor, or a one-word-answer machine. It applies to chat and to the 50 questions below.</p>
+  <textarea id="bSystem" class="b-system" rows="3">You are a helpful assistant. Answer clearly and briefly.</textarea>
+  <div class="knobs">
+    <label>Temperature <input id="bTemp" type="range" min="0" max="2" step="0.05" value="0.7"> <span id="bTempVal">0.70</span><br><span class="b-knob-note">How wild the picks are: near 0 the model almost always takes its most likely next token (safe, repetitive); higher rolls the dice more (surprising, sometimes nonsense).</span></label>
+    <label>Top-k <input id="bTopK" type="range" min="1" max="100" step="1" value="40"> <span id="bTopKVal">40</span><br><span class="b-knob-note">How many candidates get to roll: only the k most likely next tokens can be picked. WebLLM has no native top-k setting, so this tab enforces it for real with WebLLM’s logit-processor hook, masking every token outside the top k before each pick — which makes generation a bit slower.</span></label>
+    <label>Top-p <input id="bTopP" type="range" min="0.05" max="1" step="0.01" value="0.95"> <span id="bTopPVal">0.95</span><br><span class="b-knob-note">How much of the probability pie is in play: the model keeps the most likely tokens until they add up to this share, then picks among those. Low top-p is cautious; 1.0 lets everything roll.</span></label>
+  </div>
+  <div class="chat-log" id="bChatLog"></div>
+  <div class="input-row">
+    <input id="bChatInput" type="text" placeholder="Ask the loaded model…" disabled>
+    <button id="bChatSend" class="btn primary" disabled>Send</button>
+    <button id="bClearChat" class="btn">Clear chat</button>
+  </div>
+  <div class="chat-status" id="bChatStatus">Load a model first — then this chat is live.</div>
+  <p class="math-note" id="bRate"></p>
+  <div class="b-logprobs" id="bLogprobs">Next-token alternatives will appear here after a reply: WebLLM genuinely returns logprobs, so the top candidates and their real probabilities can be shown instead of guessed. (At temperature 0 they can collapse to one certain token.)</div>
+</section>
+<section class="step" id="bQuiz">
+  <div class="step-num">The 50 questions</div>
+  <h2>Same quiz, bigger brain</h2>
+  <p>Ask the loaded model the <b>same 50 physics questions</b> from the Testing tab, scored by the <b>same PASS rule</b>: the answer must contain the expected value and its unit. The score lands next to the RNN, transformer, and physics baselines, so the comparison is direct. The quiz uses your current knobs and system prompt — run it plain, then run it again as a pirate at temperature 1.5 and watch the score move. Fifty answers on a phone can take a few minutes; progress shows question by question, and Stop ends it after the current answer.</p>
+  <div class="input-row">
+    <button id="bQuizBtn" class="btn primary" disabled>Run the 50 questions</button>
+    <button id="bQuizStop" class="btn" disabled>Stop</button>
+  </div>
+  <div class="chat-status" id="bQuizStatus">Load a model first — the quiz asks the loaded model, nothing is pre-baked.</div>
+  <div class="chat-status" id="bQuizScore"></div>
+  <div style="overflow-x:auto">
+  <table class="sim-table t-table" id="bQuizTable">
+    <thead><tr><th>#</th><th>Question</th><th>Expected answer</th><th>Big AI</th></tr></thead>
+    <tbody id="bQuizTableBody"></tbody>
+  </table>
+  </div>
+</section>
+</main>
+
 <!-- BOTTOM BAR (v4.8): every tab's prompt input(s) + live word counters.
      One group per tab; showView shows the group for the open tab.
      A counter is shipped training tokens + live words the learner in
@@ -11483,10 +11565,22 @@ let T_TRACE = 0;</code></pre><button class="wt-copy" type="button">Copy</button>
       <p class="bb-note">The physics model is greedy — temperature and top-k do not apply to it.</p>
     </div>
   </div>
+  <div class="bb-group" id="bbBigAi" hidden>
+    <div class="bb-cell">
+      <div class="bb-label">Big AI · Qwen2.5-0.5B</div>
+      <div class="bb-count">About <b>0.49 billion</b> parameters · 24 layers</div>
+      <p class="bb-note">Nothing downloads until Load is pressed on the tab itself.</p>
+    </div>
+    <div class="bb-cell">
+      <div class="bb-label">Experiment</div>
+      <div class="bb-count">Temperature · top-k · top-p · system prompt</div>
+      <p class="bb-note">Plus the same 50 questions as the Testing tab.</p>
+    </div>
+  </div>
 </div>
 
 <footer>
-  <p>Built with a hand-written word-level RNN in plain JavaScript — no server, no account, no key, nothing downloaded except the model's own weights (about 1.7 MB). Your words never leave this device. Training text: Simple Wikipedia. Vocabulary: the 10,000 most common English words.</p>
+  <p>Built with a hand-written word-level RNN in plain JavaScript — no server, no account, no key, nothing downloaded except the models' own weights (about 1.7 MB for the small model; the Big AI tab downloads its engine and a much larger model only if you press Load there). Your words never leave this device. Training text: Simple Wikipedia. Vocabulary: the 10,000 most common English words.</p>
 </footer>
 
 <script type="module" src="app.js"></script>

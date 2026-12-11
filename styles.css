@@ -430,3 +430,20 @@ body:has(#physicsView:not([hidden])) #siteHero { display: none; }
 .knobs input[type="range"] { width: min(320px, 70%); vertical-align: middle; }
 .knobs input[type="number"] { width: 70px; padding: 6px 8px; font-size: 1rem; border-radius: 8px; border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none; }
 #sModel { padding: 10px 12px; font-size: 1rem; border-radius: 10px; border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none; }
+
+/* --- Big AI tab (v4.9.5): model ladder, layer stack, knobs --- */
+.b-model { display: block; background: #10131a; border: 1px solid #262b36; border-radius: 10px; padding: 12px 14px; margin: 10px 0; cursor: pointer; color: #c6cbda; }
+.b-model b { color: #fff; }
+.b-model-sel { border-color: #2f6fed; background: #141d2b; }
+.b-model input { margin-right: 6px; }
+.b-device { color: #9ec5e8; }
+.b-modelid { color: #7d8394; font-size: 0.82rem; word-break: break-all; }
+.b-layers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
+.b-layer { padding: 8px 2px; border-radius: 8px; border: 1px solid #2c3340; background: #10131a; color: #5b6474; text-align: center; font-size: 0.8rem; font-weight: 600; }
+.b-layer.lit { background: #173a6e; border-color: #2f6fed; color: #bcd4ff; }
+.b-layer.filling { background: #7a4a12; border-color: #ffb37b; color: #ffd9ae; }
+.b-system { width: 100%; padding: 12px 14px; font-size: 1rem; border-radius: 10px; border: 1px solid #333a48; background: #10131a; color: #e8eaf0; outline: none; font-family: inherit; }
+.b-system:focus { border-color: #5b8def; }
+.b-knob-note { color: #9aa0b0; font-size: 0.9rem; }
+.b-logprobs { margin-top: 12px; color: #c6cbda; }
+@media (max-width: 560px) { .b-layers { grid-template-columns: repeat(4, 1fr); } }

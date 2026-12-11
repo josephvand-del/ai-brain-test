@@ -71,7 +71,7 @@ function setBadge(id, text) {
 // service-worker cache name alone cannot — v4.6.1's cache said v4.6.1
 // while the page ran stale v4.6 code cached during the Pages deploy
 // window.
-const APP_VERSION = 'v4.9.4';
+const APP_VERSION = 'v4.9.5';
 
 // The worker controlling this page when its script first ran.
 // Sampled at module evaluation — the earliest moment this file
@@ -2881,7 +2881,7 @@ function registerSW() {
 
 // ---------- view switching: Next Word Prediction <-> ternary /
 // physics / optimizations ----------
-const VIEWS = ['main', 'ternary', 'physics', 'opt', 'transformer', 'testing', 'sampling'];
+const VIEWS = ['main', 'ternary', 'physics', 'opt', 'transformer', 'testing', 'sampling', 'bigai'];
 function showView(name) {
   const views = {
     main: $('mainView'),
@@ -2890,9 +2890,10 @@ function showView(name) {
     opt: $('optView'),
     transformer: $('transformerView'),
     testing: $('testingView'),
-    sampling: $('samplingView')
+    sampling: $('samplingView'),
+    bigai: $('bigAiView')
   };
-  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer || !views.testing || !views.sampling)
+  if (!views.main || !views.ternary || !views.physics || !views.opt || !views.transformer || !views.testing || !views.sampling || !views.bigai)
     return;
   VIEWS.forEach((v) => {
     views[v].hidden = v !== name;
@@ -2989,6 +2990,22 @@ function showView(name) {
           if (el)
             el.textContent =
               'The sampling tab could not load: ' + e.message;
+        });
+    }
+  } else if (name === 'bigai') {
+    // Same rule, stronger: opening the tab downloads nothing —
+    // neither the WebLLM engine nor any model weights. Both wait
+    // for the tab's own Load button. Lazily loads bigai.js (a
+    // small local module) on first visit.
+    if (!window.__bigAiLoaded) {
+      window.__bigAiLoaded = true;
+      import('./bigai.js')
+        .then((m) => m.initBigAi())
+        .catch((e) => {
+          const el = $('bLoadStatus');
+          if (el)
+            el.textContent =
+              'The Big AI tab could not load: ' + e.message;
         });
     }
   }
@@ -4204,7 +4221,8 @@ const BB_GROUPS = {
   opt: 'bbOpt',
   transformer: 'bbTransformer',
   testing: 'bbTesting',
-  sampling: 'bbSampling'
+  sampling: 'bbSampling',
+  bigai: 'bbBigAi'
 };
 function updateBottomBar(name) {
   for (const [view, id] of Object.entries(BB_GROUPS)) {
@@ -4272,5 +4290,7 @@ $('xfChatInput').addEventListener('keydown', (e) => {
 // and these two tabs are new in v4.9.4. showView handles the rest.
 $('drawerTesting').addEventListener('click', () => showView('testing'));
 $('drawerSampling').addEventListener('click', () => showView('sampling'));
+// Same reason again for Big AI, new in v4.9.5.
+$('drawerBigAi').addEventListener('click', () => showView('bigai'));
 updateBottomBar('main');
 setInterval(updateWordCounters, 250);
